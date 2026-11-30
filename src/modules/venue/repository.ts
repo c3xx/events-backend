@@ -87,8 +87,19 @@ export const findVenueById = dbAction(async (venueId: number) => {
 				),
 				schema.facility.id,
 			),
+			managedEntity: jsonBuildObject({
+				id: schema.managedEntity.id,
+			}),
 		})
 		.from(schema.venue)
+		.innerJoin(
+			schema.managedEntity,
+			and(
+				eq(schema.managedEntity.managedEntityType, "venue"),
+				eq(schema.managedEntity.refId, schema.venue.id),
+				isNull(schema.managedEntity.deletedAt),
+			),
+		)
 		.innerJoin(
 			schema.venueType,
 			and(eq(schema.venue.venueTypeId, schema.venueType.id), isNull(schema.venueType.deletedAt)),

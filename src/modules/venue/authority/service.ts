@@ -23,10 +23,8 @@ export async function createAuthorityHolder(
 		throw new BadRequestError("Could not find the organization to give authority to");
 
 	return await authorityRepository.insertAuthorityRelation({
-		holderType: "organization",
-		holderRefId: input.organizationId,
-		subjectType: "venue",
-		subjectRefId: subjectVenue.id,
+		holderId: holderManagedEntity.id,
+		subjectId: subjectVenue.managedEntity.id,
 	});
 }
 
@@ -58,8 +56,7 @@ export async function removeAuthorityHolder(
 	authorityHolder: VenueAuthorityHolderScope["authorityHolder"],
 ) {
 	await authorityRepository.removeAuthorityRelation({
-		subjectType: "venue",
-		subjectRefId: subjectVenue.id,
+		subjectId: subjectVenue.managedEntity.id,
 		authorityId: authorityHolder.id,
 	});
 }

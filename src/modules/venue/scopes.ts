@@ -31,6 +31,9 @@ export type VenueScope = {
 			};
 			isAvailable: boolean;
 		}[];
+		managedEntity: {
+			id: number;
+		};
 	};
 };
 

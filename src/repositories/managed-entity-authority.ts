@@ -1,21 +1,23 @@
-import { and, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { jsonAgg, jsonBuildObject } from "@/db/helpers.js";
+import { jsonAgg, jsonBuildObject, makeAliases } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
 import { InternalError } from "@/lib/errors.js";
 import { dbAction } from "@/lib/helpers.js";
 
-// todo: reuse this
-function matchingScopeDetailsQuery<T extends ManagedEntityType>(
-	typeCol: PgColumn,
-	refIdCol: PgColumn,
-	typesFilter: T[],
-): SQL<{
+type ScopeDetails<T extends ManagedEntityType> = {
 	type: T; // = ManagedEntityType
 	id: IdLike;
 	name: string;
 	kind: { id: IdLike; name: string };
-}> {
+};
+
+// todo: reuse this globally
+function matchingScopeDetailsQuery<T extends ManagedEntityType>(
+	typeCol: PgColumn,
+	refIdCol: PgColumn,
+	typesFilter: T[],
+): SQL<ScopeDetails<T>> {
 	if (typesFilter.length === 0)
 		throw new Error("filter list should either be undefined or have at least one value.");
 
@@ -67,13 +69,30 @@ function matchingScopeDetailsQuery<T extends ManagedEntityType>(
 	}
 
 	// todo: handle this null?
-	return sql`case ${sql.join(cases, sql.raw(" "))} else null end` satisfies SQL<{
-		type: T; // = ManagedEntityType
-		id: IdLike;
-		name: string;
-		kind: { id: IdLike; name: string };
-	}>;
+	return sql<ScopeDetails<T>>`case ${sql.join(cases, sql.raw(" "))} else null end`;
 }
+
+const aliases = makeAliases({
+	holderManagedEntity: schema.managedEntity,
+	subjectManagedEntity: schema.managedEntity,
+});
+
+const hasPermission = (code: AuthorityPermissionCode) =>
+	exists(
+		db
+			.select({ id: schema.managedEntityAuthorityPermission.id })
+			.from(schema.managedEntityAuthorityPermission)
+			.innerJoin(
+				schema.permission,
+				eq(schema.permission.id, schema.managedEntityAuthorityPermission.permissionId),
+			)
+			.where(
+				and(
+					eq(schema.managedEntityAuthorityPermission.authorityId, schema.managedEntityAuthority.id),
+					eq(schema.permission.code, code),
+				),
+			),
+	);
 
 /** Find all authority holders of the given subject, optionally with permissions required */
 export const findAllAuthorityHolders = dbAction(
@@ -83,16 +102,25 @@ export const findAllAuthorityHolders = dbAction(
 			subjectRefId: number;
 		},
 		filters?: {
+			// if undefined, then not considered in filters. if empty, matches
+			// exactly = no holders.
 			holderScopes?: {
 				type: ManagedEntityType;
+				// if undefined, every holder of the type matches. if empty, this entry
+				// matches nothing (other entries in holderScopes still apply). otherwise
+				// only holders with these ref-ids match.
 				refIds?: IdLike[];
 			}[];
+			// if undefined, returns every holder without considering their
+			// permissions. if defined, only the holders with ALL the required
+			// permissions are returned.
 			withPermissions?: AuthorityPermissionCode[];
 		},
 	) => {
-		// todo: @think what should happen if any of the filters are empty arrays?
-
 		if (filters?.holderScopes?.length === 0) return [];
+
+		const scopes = filters?.holderScopes?.filter((s) => s.refIds?.length !== 0);
+		if (scopes != null && scopes.length === 0) return [];
 
 		const requiredPermissions = filters?.withPermissions?.length
 			? [...new Set(filters.withPermissions)]
@@ -102,47 +130,47 @@ export const findAllAuthorityHolders = dbAction(
 			.select({
 				id: schema.managedEntityAuthority.id,
 				scope: matchingScopeDetailsQuery(
-					schema.managedEntityAuthority.holderType,
-					schema.managedEntityAuthority.holderRefId,
-					filters?.holderScopes != null
-						? filters.holderScopes.map((holder) => holder.type)
+					aliases.holderManagedEntity.managedEntityType,
+					aliases.holderManagedEntity.refId,
+					scopes != null
+						? scopes.map((holder) => holder.type)
 						: ["organization", "venue", "facility"],
 				),
 			})
 			.from(schema.managedEntityAuthority)
-			.leftJoin(
-				schema.managedEntityAuthorityPermission,
-				eq(schema.managedEntityAuthorityPermission.authorityId, schema.managedEntityAuthority.id),
-			)
-			.leftJoin(
-				schema.permission,
-				eq(schema.managedEntityAuthorityPermission.permissionId, schema.permission.id),
-			)
-			.where(
+			.innerJoin(
+				aliases.holderManagedEntity,
 				and(
-					eq(schema.managedEntityAuthority.subjectType, data.subjectType),
-					eq(schema.managedEntityAuthority.subjectRefId, data.subjectRefId),
-					isNull(schema.managedEntityAuthority.deletedAt),
-
-					filters?.holderScopes != null
+					eq(schema.managedEntityAuthority.holderId, aliases.holderManagedEntity.id),
+					scopes != null
 						? or(
-								...filters.holderScopes.map((holder) =>
+								...scopes.map((holder) =>
 									and(
-										eq(schema.managedEntityAuthority.holderType, holder.type),
+										eq(aliases.holderManagedEntity.managedEntityType, holder.type),
 										holder.refIds != null
-											? inArray(schema.managedEntityAuthority.holderRefId, holder.refIds)
+											? inArray(aliases.holderManagedEntity.refId, holder.refIds)
 											: undefined,
 									),
 								),
 							)
 						: undefined,
+					isNull(aliases.holderManagedEntity.deletedAt),
 				),
 			)
-			.groupBy(schema.managedEntityAuthority.id)
-			.having(
-				requiredPermissions != null && requiredPermissions.length > 0
-					? sql`count(distinct ${schema.permission.code}) filter (where ${inArray(schema.permission.code, requiredPermissions)}) = ${requiredPermissions.length}`
-					: undefined,
+			.innerJoin(
+				aliases.subjectManagedEntity,
+				and(
+					eq(schema.managedEntityAuthority.subjectId, aliases.subjectManagedEntity.id),
+					eq(aliases.subjectManagedEntity.managedEntityType, data.subjectType),
+					eq(aliases.subjectManagedEntity.refId, data.subjectRefId),
+					isNull(aliases.subjectManagedEntity.deletedAt),
+				),
+			)
+			.where(
+				and(
+					isNull(schema.managedEntityAuthority.deletedAt),
+					...(requiredPermissions ?? []).map((permissionCode) => hasPermission(permissionCode)),
+				),
 			);
 	},
 );
@@ -163,6 +191,9 @@ export const hasAuthorityHolder = dbAction(
 	) => {
 		if (filters?.holderScopes?.length === 0) return false;
 
+		const scopes = filters?.holderScopes?.filter((s) => s.refIds?.length !== 0);
+		if (scopes != null && scopes.length === 0) return false;
+
 		const requiredPermissions = filters?.withPermissions?.length
 			? [...new Set(filters.withPermissions)]
 			: undefined;
@@ -172,40 +203,39 @@ export const hasAuthorityHolder = dbAction(
 				id: schema.managedEntityAuthority.id,
 			})
 			.from(schema.managedEntityAuthority)
-			.leftJoin(
-				schema.managedEntityAuthorityPermission,
-				eq(schema.managedEntityAuthorityPermission.authorityId, schema.managedEntityAuthority.id),
-			)
-			.leftJoin(
-				schema.permission,
-				eq(schema.managedEntityAuthorityPermission.permissionId, schema.permission.id),
-			)
-			.where(
+			.innerJoin(
+				aliases.holderManagedEntity,
 				and(
-					eq(schema.managedEntityAuthority.subjectType, data.subjectType),
-					eq(schema.managedEntityAuthority.subjectRefId, data.subjectRefId),
-					isNull(schema.managedEntityAuthority.deletedAt),
-					filters?.holderScopes != null
+					eq(schema.managedEntityAuthority.holderId, aliases.holderManagedEntity.id),
+					scopes != null
 						? or(
-								...filters.holderScopes.map((holder) =>
+								...scopes.map((holder) =>
 									and(
-										eq(schema.managedEntityAuthority.holderType, holder.type),
+										eq(aliases.holderManagedEntity.managedEntityType, holder.type),
 										holder.refIds != null
-											? inArray(schema.managedEntityAuthority.holderRefId, holder.refIds)
+											? inArray(aliases.holderManagedEntity.refId, holder.refIds)
 											: undefined,
 									),
 								),
 							)
 						: undefined,
+					isNull(aliases.holderManagedEntity.deletedAt),
 				),
 			)
-			.groupBy(schema.managedEntityAuthority.id)
-			.having(
-				requiredPermissions
-					? sql`count(distinct ${schema.permission.code}) filter (
-							where ${inArray(schema.permission.code, requiredPermissions)}
-						) = ${requiredPermissions.length}`
-					: undefined,
+			.innerJoin(
+				aliases.subjectManagedEntity,
+				and(
+					eq(schema.managedEntityAuthority.subjectId, aliases.subjectManagedEntity.id),
+					eq(aliases.subjectManagedEntity.managedEntityType, data.subjectType),
+					eq(aliases.subjectManagedEntity.refId, data.subjectRefId),
+					isNull(aliases.subjectManagedEntity.deletedAt),
+				),
+			)
+			.where(
+				and(
+					isNull(schema.managedEntityAuthority.deletedAt),
+					...(requiredPermissions ?? []).map((permissionCode) => hasPermission(permissionCode)),
+				),
 			)
 			.limit(1);
 
@@ -214,29 +244,25 @@ export const hasAuthorityHolder = dbAction(
 );
 
 export const insertAuthorityRelation = dbAction(
-	async (data: {
-		subjectType: ManagedEntityType;
-		subjectRefId: IdLike;
-		holderType: ManagedEntityType;
-		holderRefId: IdLike;
-	}) => {
-		await db.insert(schema.managedEntityAuthority).values({
-			holderType: data.holderType,
-			holderRefId: data.holderRefId,
-			subjectType: data.subjectType,
-			subjectRefId: data.subjectRefId,
-		});
+	async (data: { subjectId: IdLike; holderId: IdLike }) => {
+		return await db
+			.insert(schema.managedEntityAuthority)
+			.values({
+				subjectId: data.subjectId,
+				holderId: data.holderId,
+			})
+			.returning({ id: schema.managedEntityAuthority.id });
 	},
 );
 
 export const findAuthorityRelation = dbAction(
 	async (data: { subjectType: ManagedEntityType; subjectRefId: IdLike; authorityId: IdLike }) => {
-		const [authority, ...rest] = await db
+		const [authority] = await db
 			.select({
 				id: schema.managedEntityAuthority.id,
 				scope: matchingScopeDetailsQuery(
-					schema.managedEntityAuthority.holderType,
-					schema.managedEntityAuthority.holderRefId,
+					aliases.holderManagedEntity.managedEntityType,
+					aliases.holderManagedEntity.refId,
 					["organization", "venue", "facility"],
 				),
 				permissions: jsonAgg(
@@ -248,6 +274,22 @@ export const findAuthorityRelation = dbAction(
 				),
 			})
 			.from(schema.managedEntityAuthority)
+			.innerJoin(
+				aliases.holderManagedEntity,
+				and(
+					eq(schema.managedEntityAuthority.holderId, aliases.holderManagedEntity.id),
+					isNull(aliases.holderManagedEntity.deletedAt),
+				),
+			)
+			.innerJoin(
+				aliases.subjectManagedEntity,
+				and(
+					eq(schema.managedEntityAuthority.subjectId, aliases.subjectManagedEntity.id),
+					eq(aliases.subjectManagedEntity.managedEntityType, data.subjectType),
+					eq(aliases.subjectManagedEntity.refId, data.subjectRefId),
+					isNull(aliases.subjectManagedEntity.deletedAt),
+				),
+			)
 			.leftJoin(
 				schema.managedEntityAuthorityPermission,
 				eq(schema.managedEntityAuthorityPermission.authorityId, schema.managedEntityAuthority.id),
@@ -256,37 +298,39 @@ export const findAuthorityRelation = dbAction(
 				schema.permission,
 				eq(schema.managedEntityAuthorityPermission.permissionId, schema.permission.id),
 			)
-			.groupBy(schema.managedEntityAuthority.id)
+			.groupBy(schema.managedEntityAuthority.id, aliases.holderManagedEntity.id)
 			.where(
 				and(
 					eq(schema.managedEntityAuthority.id, data.authorityId),
-					eq(schema.managedEntityAuthority.subjectType, data.subjectType),
-					eq(schema.managedEntityAuthority.subjectRefId, data.subjectRefId),
+					// eq(schema.managedEntityAuthority.subjectType, data.subjectType),
+					// eq(schema.managedEntityAuthority.subjectRefId, data.subjectRefId),
 					isNull(schema.managedEntityAuthority.deletedAt),
 				),
 			)
-			.limit(2);
-
-		if (rest.length > 0)
-			throw new Error("Found duplicate authority relations that should not have happened");
+			.limit(1);
 
 		return authority;
 	},
 );
 
 export const removeAuthorityRelation = dbAction(
-	async (data: { subjectType: ManagedEntityType; subjectRefId: IdLike; authorityId: IdLike }) => {
-		await db
-			.update(schema.managedEntityAuthority)
-			.set({ deletedAt: sql`now()` })
-			.where(
-				and(
-					eq(schema.managedEntityAuthority.id, data.authorityId),
-					eq(schema.managedEntityAuthority.subjectType, data.subjectType),
-					eq(schema.managedEntityAuthority.subjectRefId, data.subjectRefId),
-					isNull(schema.managedEntityAuthority.deletedAt),
-				),
-			);
+	async (data: { subjectId: IdLike; authorityId: IdLike }) => {
+		await db.transaction(async (tx) => {
+			await tx
+				.delete(schema.managedEntityAuthorityPermission)
+				.where(and(eq(schema.managedEntityAuthorityPermission.authorityId, data.authorityId)));
+
+			await tx
+				.update(schema.managedEntityAuthority)
+				.set({ deletedAt: sql`now()` })
+				.where(
+					and(
+						eq(schema.managedEntityAuthority.id, data.authorityId),
+						eq(schema.managedEntityAuthority.subjectId, data.subjectId),
+						isNull(schema.managedEntityAuthority.deletedAt),
+					),
+				);
+		});
 
 		// todo: thinking about it now, shouldn't i return whether this was
 		// successful or not? by simply comparing the affected row count to 1 or
@@ -296,15 +340,27 @@ export const removeAuthorityRelation = dbAction(
 
 export const assignPermissionToAuthority = dbAction(
 	async (data: { authorityId: IdLike; permissionCode: AuthorityPermissionCode }) => {
+		const [permission] = await db
+			.select({ id: schema.permission.id })
+			.from(schema.permission)
+			.where(
+				and(
+					eq(
+						schema.permission.code,
+						data.permissionCode,
+					) /* , eq(schema.permission.type, <authority type>) */,
+				),
+			);
+		if (!permission)
+			throw new InternalError(`Could not find the expected permission: ${data.permissionCode}`);
+
 		const inserted = await db
 			.insert(schema.managedEntityAuthorityPermission)
 			.values({
 				authorityId: data.authorityId,
-				permissionId: sql<number>`(${db
-					.select({ id: schema.permission.id })
-					.from(schema.permission)
-					.where(eq(schema.permission.code, data.permissionCode))})`,
+				permissionId: permission.id,
 			})
+			.onConflictDoNothing()
 			.returning({ id: schema.managedEntityAuthorityPermission.id });
 
 		if (inserted.length === 0)

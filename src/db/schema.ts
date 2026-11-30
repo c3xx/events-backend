@@ -3,6 +3,7 @@ import {
 	type AnyPgColumn,
 	bigint,
 	boolean,
+	index,
 	integer,
 	pgEnum,
 	pgTable,
@@ -357,16 +358,17 @@ export const managedEntityAuthority = pgTable(
 	"managed_entity_authority",
 	{
 		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-		holderType: managedEntityTypeEnum().notNull(), // the type of managed entity of the entity who holds the power
-		holderRefId: integer().notNull(), // soft-fk(organization / venue / facility)
-		subjectType: managedEntityTypeEnum().notNull(), // type of me of the entity who is subjected to the power
-		subjectRefId: integer().notNull(), // soft-fk(organization / venue / facility)
+		holderId: bigint({ mode: "number" })
+			.references(() => managedEntity.id)
+			.notNull(),
+		subjectId: bigint({ mode: "number" })
+			.references(() => managedEntity.id)
+			.notNull(),
 		...fields("common", "soft-delete"),
 	},
 	(t) => [
-		uniqueIndex()
-			.on(t.holderType, t.holderRefId, t.subjectType, t.subjectRefId)
-			.where(sql`${t.deletedAt} IS NULL`),
+		uniqueIndex().on(t.holderId, t.subjectId).where(sql`${t.deletedAt} IS NULL`),
+		index().on(t.subjectId).where(sql`${t.deletedAt} IS NULL`),
 	],
 );
 

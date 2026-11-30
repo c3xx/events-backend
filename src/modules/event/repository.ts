@@ -470,14 +470,17 @@ export const cancelApprovedEvent = dbAction(async (eventId: number) => {
 	return updated;
 });
 
-export const findVenueCandidates = dbAction(async (data: { organizationIds: IdLike[] }) => {
-	// todo: find a way to make this not run on every call. can't simply just
-	// move outside the dbaction because of possible name conflicts.
+const venueCandidatesAliases = makeAliases({
+	ownerOrganization: schema.organization,
+	ownerOrganizationType: schema.organizationType,
+	holderManagedEntity: schema.managedEntity,
+	subjectManagedEntity: schema.managedEntity,
+});
 
-	const aliases = makeAliases({
-		ownerOrganization: schema.organization,
-		ownerOrganizationType: schema.organizationType,
-	});
+export const findVenueCandidates = dbAction(async (data: { organizationIds: IdLike[] }) => {
+	if (data.organizationIds.length === 0) return [];
+
+	const aliases = venueCandidatesAliases;
 
 	const venueCandidates = await db
 		.selectDistinctOn([schema.venue.id], {
@@ -501,16 +504,32 @@ export const findVenueCandidates = dbAction(async (data: { organizationIds: IdLi
 					}),
 					isActive: aliases.ownerOrganization.isActive,
 				},
-				aliases.ownerOrganization.id,
+				aliases.ownerOrganizationType.id,
 			),
 			isActive: schema.venue.isActive,
 		})
 		.from(schema.managedEntityAuthority)
 		.innerJoin(
+			aliases.subjectManagedEntity,
+			and(
+				eq(aliases.subjectManagedEntity.id, schema.managedEntityAuthority.subjectId),
+				eq(aliases.subjectManagedEntity.managedEntityType, "venue"),
+				isNull(aliases.subjectManagedEntity.deletedAt),
+			),
+		)
+		.innerJoin(
+			aliases.holderManagedEntity,
+			and(
+				eq(aliases.holderManagedEntity.id, schema.managedEntityAuthority.holderId),
+				eq(aliases.holderManagedEntity.managedEntityType, "organization"),
+				isNull(aliases.holderManagedEntity.deletedAt),
+			),
+		)
+		.innerJoin(
 			schema.venue,
 			and(
-				eq(schema.managedEntityAuthority.subjectType, "venue"),
-				eq(schema.managedEntityAuthority.subjectRefId, schema.venue.id),
+				eq(aliases.subjectManagedEntity.managedEntityType, "venue"),
+				eq(aliases.subjectManagedEntity.refId, schema.venue.id),
 				isNull(schema.venue.deletedAt),
 			),
 		)
@@ -535,10 +554,10 @@ export const findVenueCandidates = dbAction(async (data: { organizationIds: IdLi
 		.where(
 			and(
 				isNull(schema.managedEntityAuthority.deletedAt), // find all non-deleted...
-				eq(schema.managedEntityAuthority.subjectType, "venue"), // ...venue access definitions...
-
-				eq(schema.managedEntityAuthority.holderType, "organization"), // ...owned by organizations...
-				inArray(schema.managedEntityAuthority.holderRefId, data.organizationIds), // ...in the list (any)...
+				// eq(aliases.subjectManagedEntity.managedEntityType, "venue"), // ...venue access definitions...
+				//
+				// eq(aliases.holderManagedEntity.managedEntityType, "organization"), // ...owned by organizations...
+				inArray(aliases.holderManagedEntity.refId, data.organizationIds), // ...in the list (any)...
 
 				exists(
 					// ...with permission to...
