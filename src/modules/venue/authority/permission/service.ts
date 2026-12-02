@@ -43,7 +43,7 @@ export async function revokePermissionFromAuthorityHolder(
 	if (authorityHolder.permissions.every((permission) => permission.code !== input.permissionCode))
 		throw new BadRequestError("This permission is not assigned to the authority holder");
 
-	const revoked = await authorityRepository.revokePermissionToAuthority({
+	const revoked = await authorityRepository.revokePermissionFromAuthority({
 		authorityId: authorityHolder.id,
 		permissionCode: input.permissionCode,
 	});

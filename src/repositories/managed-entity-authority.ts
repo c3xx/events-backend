@@ -361,6 +361,76 @@ export const removeAuthorityRelation = dbAction(
 	},
 );
 
+export const setAuthorityPermissions = dbAction(
+	async (data: {
+		authorityId: id.ManagedEntityAuthority;
+		permissionCodes: {
+			toDelete: AuthorityPermissionCode[];
+			toAdd: AuthorityPermissionCode[];
+		};
+	}) => {
+		await db.transaction(async (tx) => {
+			if (data.permissionCodes.toDelete.length === 0 && data.permissionCodes.toAdd.length === 0) {
+				return;
+			}
+
+			// nice lock
+			await tx
+				.select({ id: schema.managedEntityAuthority.id })
+				.from(schema.managedEntityAuthority)
+				.where(eq(schema.managedEntityAuthority.id, data.authorityId))
+				.for("update");
+
+			if (data.permissionCodes.toDelete.length > 0) {
+				await tx.delete(schema.managedEntityAuthorityPermission).where(
+					and(
+						eq(schema.managedEntityAuthorityPermission.authorityId, data.authorityId),
+						inArray(
+							schema.managedEntityAuthorityPermission.permissionId,
+							tx
+								.select({ id: schema.permission.id })
+								.from(schema.permission)
+								.where(
+									and(
+										eq(schema.permission.type, "managed_entity_authority"),
+										inArray(schema.permission.code, data.permissionCodes.toDelete),
+									),
+								),
+						),
+					),
+				);
+			}
+
+			if (data.permissionCodes.toAdd.length > 0) {
+				const uniqueCodesToAdd = [...new Set(data.permissionCodes.toAdd)];
+
+				const permissionsToAdd = await tx
+					.select({ id: schema.permission.id })
+					.from(schema.permission)
+					.where(
+						and(
+							inArray(schema.permission.code, uniqueCodesToAdd),
+							eq(schema.permission.type, "managed_entity_authority"),
+						),
+					);
+
+				if (permissionsToAdd.length !== uniqueCodesToAdd.length)
+					throw new InternalError("Could not find all the permissions as expected");
+
+				await tx
+					.insert(schema.managedEntityAuthorityPermission)
+					.values(
+						permissionsToAdd.map((permission) => ({
+							authorityId: data.authorityId,
+							permissionId: permission.id,
+						})),
+					)
+					.onConflictDoNothing();
+			}
+		});
+	},
+);
+
 export const assignPermissionToAuthority = dbAction(
 	async (data: {
 		authorityId: id.ManagedEntityAuthority;
@@ -394,7 +464,18 @@ export const assignPermissionToAuthority = dbAction(
 	},
 );
 
-export const revokePermissionToAuthority = dbAction(
+export const revokeAllPermissionsFromAuthority = dbAction(
+	async (data: { authorityId: id.ManagedEntityAuthority }) => {
+		const deleted = await db
+			.delete(schema.managedEntityAuthorityPermission)
+			.where(and(eq(schema.managedEntityAuthorityPermission.authorityId, data.authorityId)))
+			.returning({ id: schema.managedEntityAuthorityPermission.id });
+
+		return deleted.length > 0;
+	},
+);
+
+export const revokePermissionFromAuthority = dbAction(
 	async (data: {
 		authorityId: id.ManagedEntityAuthority;
 		permissionCode: AuthorityPermissionCode;
