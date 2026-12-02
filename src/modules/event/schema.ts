@@ -1,23 +1,22 @@
 import z from "zod";
+import {
+	EventCategoryIdSchema,
+	EventIdSchema,
+	EventTypeIdSchema,
+	OrganizationIdSchema,
+} from "@/lib/common-schema.js";
 import { EVENT_STATUS } from "@/lib/constants.js";
-import { idLike } from "@/lib/helpers.js";
 
 export const createEventSchema = z
 	.object({
-		organizationId: z.coerce
-			.number({ error: "Invalid organization ID" })
-			.int({ error: "Invalid organization ID" }),
+		organizationId: OrganizationIdSchema(),
 		title: z
 			.string({ error: "Invalid title value" })
 			.trim()
 			.nonempty({ error: "Title cannot be empty" })
 			.max(256, { error: "Title cannot exceed 256 characters" }),
-		typeId: z.coerce
-			.number({ error: "Invalid event type ID" })
-			.int({ error: "Invalid event type ID" }),
-		categoryId: z.coerce
-			.number({ error: "Invalid category ID" })
-			.int({ error: "Invalid category ID" }),
+		typeId: EventTypeIdSchema(),
+		categoryId: EventCategoryIdSchema(),
 		expectedParticipants: z.coerce
 			.number({ error: "Invalid expected participants count" })
 			.int({ error: "Invalid expected participants count" })
@@ -26,10 +25,7 @@ export const createEventSchema = z
 			.string({ error: "Invalid request details" })
 			.trim()
 			.nonempty({ error: "Request details cannot be empty" }),
-		parentEventId: z.coerce
-			.number({ error: "Invalid parent event ID" })
-			.int({ error: "Invalid parent event ID" })
-			.nullish(),
+		parentEventId: EventIdSchema("Invalid parent event ID").nullish(),
 		startsAt: z.iso.datetime({ offset: true, error: "Invalid start time format" }),
 		endsAt: z.iso.datetime({ offset: true, error: "Invalid end time format" }),
 	})
@@ -40,7 +36,7 @@ export const createEventSchema = z
 
 export const eventScopedSchema = z
 	.object({
-		eventId: z.coerce.number({ error: "Invalid event ID" }).int({ error: "Invalid event ID" }),
+		eventId: EventIdSchema(),
 	})
 	.strict();
 
@@ -50,7 +46,7 @@ export const getEventsQuerySchema = z
 			.string()
 			.transform((val) => val.split(",").map((s) => s.trim()))
 			.pipe(z.array(z.enum(EVENT_STATUS))),
-		typeId: z.coerce.number().int({ error: "Invalid event type ID" }),
+		typeId: EventTypeIdSchema(),
 	})
 	.partial();
 
@@ -61,12 +57,8 @@ export const updateEventSchema = z
 			.trim()
 			.nonempty({ error: "Title cannot be empty" })
 			.max(256, { error: "Title cannot exceed 256 characters" }),
-		typeId: z.coerce
-			.number({ error: "Invalid event type ID" })
-			.int({ error: "Invalid event type ID" }),
-		categoryId: z.coerce
-			.number({ error: "Invalid category ID" })
-			.int({ error: "Invalid category ID" }),
+		typeId: EventTypeIdSchema(),
+		categoryId: EventCategoryIdSchema(),
 		expectedParticipants: z.coerce
 			.number({ error: "Invalid expected participants count" })
 			.int({ error: "Invalid expected participants count" })
@@ -75,10 +67,7 @@ export const updateEventSchema = z
 			.string({ error: "Invalid request details" })
 			.trim()
 			.nonempty({ error: "Request details cannot be empty" }),
-		parentEventId: z.coerce
-			.number({ error: "Invalid parent event ID" })
-			.int({ error: "Invalid parent event ID" })
-			.nullish(),
+		parentEventId: EventIdSchema("Invalid parent event ID").nullish(),
 		startsAt: z.iso.datetime({ offset: true, error: "Invalid start time format" }),
 		endsAt: z.iso.datetime({ offset: true, error: "Invalid end time format" }),
 	})
@@ -97,8 +86,8 @@ export const updateEventSchema = z
 
 export const getParentableEventsSchema = z
 	.object({
-		typeId: idLike("Invalid event type ID"),
-		organizationId: idLike("Invalid organization ID"),
+		typeId: EventTypeIdSchema(),
+		organizationId: OrganizationIdSchema(),
 	})
 	.strict();
 

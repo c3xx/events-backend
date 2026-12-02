@@ -16,13 +16,13 @@ export const getPermissions = dbAction(async () => {
 export const hasPermissionInManagedEntity = dbAction(
 	async (
 		user: {
-			id: number;
+			id: id.User;
 			type: UserType;
 		},
 		managedEntityType: ManagedEntityType,
-		refId: number[],
+		refId: (id.Organization | id.Venue | id.Facility)[],
 		permission: UserPermissionCode,
-		userRoleId?: number,
+		userRoleId?: id.UserRole,
 	) => {
 		if (user.type === "admin") return true;
 		const [found] = await db

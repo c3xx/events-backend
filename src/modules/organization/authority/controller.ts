@@ -6,13 +6,13 @@ import * as service from "./service.js";
 export const getAllAuthorityHolders: ScopedApiRequestHandler<
 	OrganizationScope,
 	{
-		id: IdLike;
+		id: number;
 		scope: {
 			type: ManagedEntityType;
-			id: IdLike;
+			id: number;
 			name: string;
 			kind: {
-				id: IdLike;
+				id: number;
 				name: string;
 			};
 		};
@@ -34,13 +34,13 @@ export const createAuthorityHolder: ScopedApiRequestHandler<OrganizationScope, t
 export const getAuthorityHolder: ScopedApiRequestHandler<
 	OrganizationAuthorityHolderScope,
 	{
-		id: IdLike;
+		id: number;
 		scope: {
 			type: ManagedEntityType;
-			id: IdLike;
+			id: number;
 			name: string;
 			kind: {
-				id: IdLike;
+				id: number;
 				name: string;
 			};
 		};

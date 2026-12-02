@@ -4,7 +4,7 @@ import type * as schemas from "./schema.js";
 
 export async function addFacilityProvider(
 	facility: FacilityScope["facility"],
-	input: schemas.AddFacilityProviderSchema,
+	input: schemas.AddFacilityProvidersSchema,
 ) {
 	const existingProvider = facility.providers.find(
 		(provider) =>
@@ -21,7 +21,7 @@ export async function addFacilityProvider(
 
 export async function removeFacilityProvider(
 	facility: FacilityScope["facility"],
-	providerId: number,
+	providerId: id.FacilityProvider,
 ) {
 	const existingProvider = facility.providers.find((provider) => provider.id === providerId);
 	if (existingProvider == null)

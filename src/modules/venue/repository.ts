@@ -6,11 +6,11 @@ import { dbAction, unreachable } from "@/lib/helpers.js";
 export const createVenue = dbAction(
 	async (data: {
 		name: string;
-		venueTypeId: number;
+		venueTypeId: id.VenueType;
 		maxCapacity: number;
 		accessLevel: VenueAccessLevel;
 		isAvailable: boolean;
-		organizationId?: number | null | undefined;
+		organizationId?: id.Organization | null | undefined;
 		unavailabilityReason?: string | undefined;
 	}) => {
 		const [inserted] = await db
@@ -49,7 +49,7 @@ export const getVenues = dbAction(async () => {
 	});
 });
 
-export const findVenueById = dbAction(async (venueId: number) => {
+export const findVenueById = dbAction(async (venueId: id.Venue) => {
 	const [venue] = await db
 		.select({
 			id: schema.venue.id,
@@ -140,7 +140,7 @@ export const findVenueById = dbAction(async (venueId: number) => {
 	return venue;
 });
 
-export const findVenueManagedEntity = dbAction(async (venueId: number) => {
+export const findVenueManagedEntity = dbAction(async (venueId: id.Venue) => {
 	const [relatedManagedEntity] = await db
 		.select({ id: schema.managedEntity.id })
 		.from(schema.managedEntity)

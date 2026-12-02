@@ -1,13 +1,10 @@
 import z from "zod";
+import { OrganizationTypeIdSchema } from "@/lib/common-schema.js";
 
 export const addAllowedParentParamsSchema = z
 	.object({
-		id: z.coerce
-			.number({ error: "Invalid organization type ID" })
-			.int({ error: "Invalid organization type ID" }),
-		childId: z.coerce
-			.number({ error: "Invalid child organization type ID" })
-			.int({ error: "Invalid child organization type ID" }),
+		id: OrganizationTypeIdSchema(),
+		childId: OrganizationTypeIdSchema("Invalid child organization type ID"),
 	})
 	.strict();
 

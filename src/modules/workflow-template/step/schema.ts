@@ -1,5 +1,5 @@
 import z from "zod";
-import { idLike } from "@/lib/helpers.js";
+import { WorkflowTemplateStepIdSchema } from "@/lib/common-schema.js";
 
 export const createWorkflowTemplateStepSchema = z
 	.object({
@@ -8,7 +8,7 @@ export const createWorkflowTemplateStepSchema = z
 			.trim()
 			.min(3, { error: "Invalid workflow template step name" })
 			.max(256, { error: "Invalid workflow template step name" }),
-		previousStepId: idLike("Invalid previous workflow template step ID").nullish(),
+		previousStepId: WorkflowTemplateStepIdSchema().nullish(),
 	})
 	.strict();
 

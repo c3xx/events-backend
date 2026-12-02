@@ -24,7 +24,7 @@ export const insertVenueType = dbAction(async (data: { name: string }) => {
 	return inserted;
 });
 
-export const getVenueType = dbAction(async (venueTypeId: number) => {
+export const getVenueType = dbAction(async (venueTypeId: id.VenueType) => {
 	return await db.query.venueType.findFirst({
 		where: and(eq(schema.venueType.id, venueTypeId), isNull(schema.venueType.deletedAt)),
 		columns: {

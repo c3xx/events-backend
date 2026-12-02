@@ -13,16 +13,16 @@ const EVENT_ASSOCIATED_FACILITIES_KEY = Symbol("event associated facilities");
 
 export const createEvent = dbAction(
 	async (data: {
-		organizationId: number;
+		organizationId: id.Organization;
 		title: string;
-		typeId: number;
-		categoryId: number;
+		typeId: id.EventType;
+		categoryId: id.EventCategory;
 		expectedParticipants: number;
 		requestDetails: string;
 		startsAt: string;
 		endsAt: string;
-		parentEventId: number | null | undefined;
-		createdBy: number;
+		parentEventId: id.Event | null | undefined;
+		createdBy: id.User;
 	}) => {
 		return await db.transaction(async (tx) => {
 			const [event] = await tx
@@ -61,9 +61,9 @@ export const createEvent = dbAction(
 
 export const findEvents = dbAction(
 	async (filter: {
-		organizationIds: number[];
+		organizationIds: id.Organization[];
 		status?: EventStatus[] | undefined;
-		typeId?: number | undefined;
+		typeId?: id.EventType | undefined;
 	}) => {
 		const parentEvent = alias(schema.event, "parentEvent");
 
@@ -148,7 +148,7 @@ export const findEvents = dbAction(
 	},
 );
 
-export const findEventById = dbAction(async (eventId: number) => {
+export const findEventById = dbAction(async (eventId: id.Event) => {
 	const parentEvent = alias(schema.event, "parent_event");
 
 	const [eventDetails] = await db
@@ -296,15 +296,15 @@ export const findEventById = dbAction(async (eventId: number) => {
 			return grouped;
 		},
 		{} as Record<
-			number | symbol,
+			id.VenueAllotment | symbol,
 			{
-				id: number;
-				venueAllotmentId: number | null;
+				id: id.EventFacility;
+				venueAllotmentId: id.VenueAllotment | null;
 				facility: {
-					id: number;
+					id: id.Facility;
 					name: string;
 					type: {
-						id: number;
+						id: id.FacilityType;
 						name: string;
 					};
 					isAvailable: boolean;
@@ -323,7 +323,7 @@ export const findEventById = dbAction(async (eventId: number) => {
 	};
 });
 
-export const findEventOrganizerOrgIds = dbAction(async (eventId: number) => {
+export const findEventOrganizerOrgIds = dbAction(async (eventId: id.Event) => {
 	const rows = await db
 		.select({ organizationId: schema.eventOrganizer.organizationId })
 		.from(schema.eventOrganizer)
@@ -335,13 +335,13 @@ export const findEventOrganizerOrgIds = dbAction(async (eventId: number) => {
 
 export const updateEvent = dbAction(
 	async (data: {
-		id: number;
+		id: id.Event;
 		title?: string | undefined;
-		typeId?: number | undefined;
-		categoryId?: number | undefined;
+		typeId?: id.EventType | undefined;
+		categoryId?: id.EventCategory | undefined;
 		expectedParticipants?: number | undefined;
 		requestDetails?: string | undefined;
-		parentEventId?: number | null | undefined;
+		parentEventId?: id.Event | null | undefined;
 		startsAt?: string | undefined;
 		endsAt?: string | undefined;
 	}) => {
@@ -373,7 +373,7 @@ export const updateEvent = dbAction(
 );
 
 export const findParentableEvents = dbAction(
-	async (data: { typeId: number; organizationId: number }) => {
+	async (data: { typeId: id.EventType; organizationId: id.Organization }) => {
 		return await db
 			.select({ id: schema.event.id, title: schema.event.title })
 			.from(schema.event)
@@ -422,7 +422,7 @@ export const findParentableEvents = dbAction(
 // 		.orderBy(schema.event.startsAt);
 // });
 
-export const discardDraftEvent = dbAction(async (eventId: number) => {
+export const discardDraftEvent = dbAction(async (eventId: id.Event) => {
 	await db.transaction(async (tx) => {
 		await tx
 			.update(schema.event)
@@ -455,7 +455,7 @@ export const discardDraftEvent = dbAction(async (eventId: number) => {
 	});
 });
 
-export const cancelApprovedEvent = dbAction(async (eventId: number) => {
+export const cancelApprovedEvent = dbAction(async (eventId: id.Event) => {
 	const [updated] = await db
 		.update(schema.event)
 		.set({ status: "cancelled" })
@@ -477,109 +477,111 @@ const venueCandidatesAliases = makeAliases({
 	subjectManagedEntity: schema.managedEntity,
 });
 
-export const findVenueCandidates = dbAction(async (data: { organizationIds: IdLike[] }) => {
-	if (data.organizationIds.length === 0) return [];
+export const findVenueCandidates = dbAction(
+	async (data: { organizationIds: id.Organization[] }) => {
+		if (data.organizationIds.length === 0) return [];
 
-	const aliases = venueCandidatesAliases;
+		const aliases = venueCandidatesAliases;
 
-	const venueCandidates = await db
-		.selectDistinctOn([schema.venue.id], {
-			id: schema.venue.id,
-			name: schema.venue.name,
-			type: jsonBuildObject({
-				id: schema.venueType.id,
-				name: schema.venueType.name,
-			}),
-			accessLevel: schema.venue.accessLevel,
-			maxCapacity: schema.venue.maxCapacity,
-			isAvailable: schema.venue.isAvailable,
-			unavailabilityReason: schema.venue.unavailabilityReason,
-			ownerOrganization: jsonBuildObjectNullable(
-				{
-					id: aliases.ownerOrganization.id,
-					name: aliases.ownerOrganization.name,
-					type: jsonBuildObject({
-						id: aliases.ownerOrganizationType.id,
-						name: aliases.ownerOrganizationType.name,
-					}),
-					isActive: aliases.ownerOrganization.isActive,
-				},
-				aliases.ownerOrganizationType.id,
-			),
-			isActive: schema.venue.isActive,
-		})
-		.from(schema.managedEntityAuthority)
-		.innerJoin(
-			aliases.subjectManagedEntity,
-			and(
-				eq(aliases.subjectManagedEntity.id, schema.managedEntityAuthority.subjectId),
-				eq(aliases.subjectManagedEntity.managedEntityType, "venue"),
-				isNull(aliases.subjectManagedEntity.deletedAt),
-			),
-		)
-		.innerJoin(
-			aliases.holderManagedEntity,
-			and(
-				eq(aliases.holderManagedEntity.id, schema.managedEntityAuthority.holderId),
-				eq(aliases.holderManagedEntity.managedEntityType, "organization"),
-				isNull(aliases.holderManagedEntity.deletedAt),
-			),
-		)
-		.innerJoin(
-			schema.venue,
-			and(
-				eq(aliases.subjectManagedEntity.managedEntityType, "venue"),
-				eq(aliases.subjectManagedEntity.refId, schema.venue.id),
-				isNull(schema.venue.deletedAt),
-			),
-		)
-		.innerJoin(
-			schema.venueType,
-			and(eq(schema.venueType.id, schema.venue.venueTypeId), isNull(schema.venueType.deletedAt)),
-		)
-		.leftJoin(
-			aliases.ownerOrganization,
-			and(
-				eq(aliases.ownerOrganization.id, schema.venue.organizationId),
-				isNull(aliases.ownerOrganization.deletedAt),
-			),
-		)
-		.leftJoin(
-			aliases.ownerOrganizationType,
-			and(
-				eq(aliases.ownerOrganization.organizationTypeId, aliases.ownerOrganizationType.id),
-				isNull(aliases.ownerOrganizationType.deletedAt),
-			),
-		)
-		.where(
-			and(
-				isNull(schema.managedEntityAuthority.deletedAt), // find all non-deleted...
-				// eq(aliases.subjectManagedEntity.managedEntityType, "venue"), // ...venue access definitions...
-				//
-				// eq(aliases.holderManagedEntity.managedEntityType, "organization"), // ...owned by organizations...
-				inArray(aliases.holderManagedEntity.refId, data.organizationIds), // ...in the list (any)...
-
-				exists(
-					// ...with permission to...
-					db
-						.select({ id: schema.managedEntityAuthorityPermission.id })
-						.from(schema.managedEntityAuthorityPermission)
-						.innerJoin(
-							schema.permission,
-							eq(schema.permission.id, schema.managedEntityAuthorityPermission.permissionId),
-						)
-						.where(
-							and(
-								eq(
-									schema.managedEntityAuthorityPermission.authorityId,
-									schema.managedEntityAuthority.id,
-								),
-								eq(schema.permission.code, "venue:request" satisfies AuthorityPermissionCode), // ...request the venue...
-							),
-						),
+		const venueCandidates = await db
+			.selectDistinctOn([schema.venue.id], {
+				id: schema.venue.id,
+				name: schema.venue.name,
+				type: jsonBuildObject({
+					id: schema.venueType.id,
+					name: schema.venueType.name,
+				}),
+				accessLevel: schema.venue.accessLevel,
+				maxCapacity: schema.venue.maxCapacity,
+				isAvailable: schema.venue.isAvailable,
+				unavailabilityReason: schema.venue.unavailabilityReason,
+				ownerOrganization: jsonBuildObjectNullable(
+					{
+						id: aliases.ownerOrganization.id,
+						name: aliases.ownerOrganization.name,
+						type: jsonBuildObject({
+							id: aliases.ownerOrganizationType.id,
+							name: aliases.ownerOrganizationType.name,
+						}),
+						isActive: aliases.ownerOrganization.isActive,
+					},
+					aliases.ownerOrganizationType.id,
 				),
-			),
-		);
+				isActive: schema.venue.isActive,
+			})
+			.from(schema.managedEntityAuthority)
+			.innerJoin(
+				aliases.subjectManagedEntity,
+				and(
+					eq(aliases.subjectManagedEntity.id, schema.managedEntityAuthority.subjectId),
+					eq(aliases.subjectManagedEntity.managedEntityType, "venue"),
+					isNull(aliases.subjectManagedEntity.deletedAt),
+				),
+			)
+			.innerJoin(
+				aliases.holderManagedEntity,
+				and(
+					eq(aliases.holderManagedEntity.id, schema.managedEntityAuthority.holderId),
+					eq(aliases.holderManagedEntity.managedEntityType, "organization"),
+					isNull(aliases.holderManagedEntity.deletedAt),
+				),
+			)
+			.innerJoin(
+				schema.venue,
+				and(
+					eq(aliases.subjectManagedEntity.managedEntityType, "venue"),
+					eq(aliases.subjectManagedEntity.refId, schema.venue.id),
+					isNull(schema.venue.deletedAt),
+				),
+			)
+			.innerJoin(
+				schema.venueType,
+				and(eq(schema.venueType.id, schema.venue.venueTypeId), isNull(schema.venueType.deletedAt)),
+			)
+			.leftJoin(
+				aliases.ownerOrganization,
+				and(
+					eq(aliases.ownerOrganization.id, schema.venue.organizationId),
+					isNull(aliases.ownerOrganization.deletedAt),
+				),
+			)
+			.leftJoin(
+				aliases.ownerOrganizationType,
+				and(
+					eq(aliases.ownerOrganization.organizationTypeId, aliases.ownerOrganizationType.id),
+					isNull(aliases.ownerOrganizationType.deletedAt),
+				),
+			)
+			.where(
+				and(
+					isNull(schema.managedEntityAuthority.deletedAt), // find all non-deleted...
+					// eq(aliases.subjectManagedEntity.managedEntityType, "venue"), // ...venue access definitions...
+					//
+					// eq(aliases.holderManagedEntity.managedEntityType, "organization"), // ...owned by organizations...
+					inArray(aliases.holderManagedEntity.refId, data.organizationIds), // ...in the list (any)...
 
-	return venueCandidates;
-});
+					exists(
+						// ...with permission to...
+						db
+							.select({ id: schema.managedEntityAuthorityPermission.id })
+							.from(schema.managedEntityAuthorityPermission)
+							.innerJoin(
+								schema.permission,
+								eq(schema.permission.id, schema.managedEntityAuthorityPermission.permissionId),
+							)
+							.where(
+								and(
+									eq(
+										schema.managedEntityAuthorityPermission.authorityId,
+										schema.managedEntityAuthority.id,
+									),
+									eq(schema.permission.code, "venue:request" satisfies AuthorityPermissionCode), // ...request the venue...
+								),
+							),
+					),
+				),
+			);
+
+		return venueCandidates;
+	},
+);

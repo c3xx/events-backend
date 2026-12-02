@@ -2,17 +2,17 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
 
-export const getEventTypeChildTypes = dbAction(async (parentEventId: number) => {
+export const getEventTypeChildTypes = dbAction(async (parentEventTypeId: id.EventType) => {
 	return await db
 		.select({ id: schema.eventTypeAllowedParent.childTypeId, name: schema.eventType.name })
 		.from(schema.eventTypeAllowedParent)
 		.innerJoin(schema.eventType, eq(schema.eventTypeAllowedParent.childTypeId, schema.eventType.id))
-		.where(eq(schema.eventTypeAllowedParent.parentTypeId, parentEventId))
+		.where(eq(schema.eventTypeAllowedParent.parentTypeId, parentEventTypeId))
 		.orderBy(schema.eventTypeAllowedParent.createdAt);
 });
 
 export const addAllowedChildType = dbAction(
-	async (data: { parentTypeId: number; childTypeId: number }) => {
+	async (data: { parentTypeId: id.EventType; childTypeId: id.EventType }) => {
 		const [inserted] = await db
 			.insert(schema.eventTypeAllowedParent)
 			.values({
@@ -31,7 +31,7 @@ export const addAllowedChildType = dbAction(
 );
 
 export const removeAllowedChildType = dbAction(
-	async (data: { parentTypeId: number; childTypeId: number }) => {
+	async (data: { parentTypeId: id.EventType; childTypeId: id.EventType }) => {
 		await db
 			.delete(schema.eventTypeAllowedParent)
 			.where(

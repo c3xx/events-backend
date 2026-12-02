@@ -1,9 +1,10 @@
 import z from "zod";
+import { RoleIdSchema, UserIdSchema, VenueIdSchema } from "@/lib/common-schema.js";
 
 export const venueMemberScopedSchema = z
 	.object({
-		id: z.coerce.number({ error: "Invalid venue ID" }).int({ error: "Invalid venue ID" }),
-		userId: z.coerce.number({ error: "Invalid user ID" }).int({ error: "Invalid user ID" }),
+		id: VenueIdSchema(),
+		userId: UserIdSchema(),
 	})
 	.strict();
 
@@ -12,19 +13,15 @@ export const getVenueMembersQuerySchema = z.object({
 });
 
 export const addVenueMemberSchema = z.object({
-	userId: z.coerce.number({ error: "Invalid user ID" }).int({ error: "Invalid user ID" }),
+	userId: UserIdSchema(),
 	roleIds: z
-		.array(z.coerce.number({ error: "Invalid role ID" }).int({ error: "Invalid role ID" }), {
-			error: "Expected an array of role IDs",
-		})
+		.array(RoleIdSchema(), { error: "Expected an array of role IDs" })
 		.nonempty({ error: "Expected at least one role to be assigned to the user" }),
 });
 
 export const assignVenueMemberRolesSchema = z.object({
 	roleIds: z
-		.array(z.coerce.number({ error: "Invalid role ID" }).int({ error: "Invalid role ID" }), {
-			error: "Expected an array of role IDs",
-		})
+		.array(RoleIdSchema(), { error: "Expected an array of role IDs" })
 		.nonempty({ error: "Expected at least one role to be assigned to the user" }),
 });
 

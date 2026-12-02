@@ -5,7 +5,7 @@ import * as repository from "./repository.js";
 import type * as schemas from "./schema.js";
 
 export async function getFacilityMembers(
-	facilityId: number,
+	facilityId: id.Facility,
 	filters: schemas.GetFacilityMembersQuerySchema,
 ) {
 	const relatedManagedEntity = await facilityRepository.findFacilityanagedEntity(facilityId);
@@ -27,7 +27,7 @@ export async function getFacilityMembers(
 }
 
 export async function addFacilityMember(
-	facilityId: number,
+	facilityId: id.Facility,
 	input: schemas.AddFacilityMemberSchema,
 ) {
 	const relatedManagedEntity = await facilityRepository.findFacilityanagedEntity(facilityId);
@@ -46,8 +46,8 @@ export async function addFacilityMember(
 }
 
 export async function assignFacilityMemberRoles(
-	facilityId: number,
-	userId: number,
+	facilityId: id.Facility,
+	userId: id.User,
 	input: schemas.AssignFacilityMemberRolesSchema,
 ) {
 	const relatedManagedEntity = await facilityRepository.findFacilityanagedEntity(facilityId);
@@ -65,7 +65,7 @@ export async function assignFacilityMemberRoles(
 	return assignedRoles;
 }
 
-export async function deleteFacilityMember(facilityId: number, userId: number) {
+export async function deleteFacilityMember(facilityId: id.Facility, userId: id.User) {
 	const relatedManagedEntity = await facilityRepository.findFacilityanagedEntity(facilityId);
 	if (relatedManagedEntity == null) throw new NotFoundError("Could not find the facility");
 

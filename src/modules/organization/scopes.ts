@@ -1,36 +1,37 @@
+import { ManagedEntityAuthorityIdSchema, OrganizationIdSchema } from "@/lib/common-schema.js";
 import { NotFoundError } from "@/lib/errors.js";
-import { idLike, scopedParamHandler } from "@/lib/helpers.js";
+import { scopedParamHandler } from "@/lib/helpers.js";
 import * as authorityRepository from "@/repositories/managed-entity-authority.js";
 import * as repository from "./repository.js";
 
 export type OrganizationScope = {
 	organization: {
-		id: number;
+		id: id.Organization;
 		name: string;
 		isActive: boolean;
 		createdAt: string;
 		type: {
-			id: number;
+			id: id.OrganizationType;
 			name: string;
 		};
 		parentOrganization: {
-			id: number;
+			id: id.Organization;
 			name: string;
 			type: {
-				id: number;
+				id: id.OrganizationType;
 				name: string;
 			};
 		} | null;
 		managedEntity: {
-			id: number;
+			id: id.ManagedEntity;
 		};
-		organizationTypeId: number;
-		parentOrganizationId: number | null;
+		organizationTypeId: id.OrganizationType;
+		parentOrganizationId: id.Organization | null;
 	};
 };
 
-export const organizationIdParamHandler = scopedParamHandler<OrganizationScope, IdLike>(
-	idLike("Invalid organization ID"),
+export const organizationIdParamHandler = scopedParamHandler<OrganizationScope, id.Organization>(
+	OrganizationIdSchema(),
 	async (_req, res, _next, organizationId) => {
 		const organization = await repository.getOrganization(organizationId);
 		if (organization == null) throw new NotFoundError("Could not find the organization");
@@ -40,12 +41,15 @@ export const organizationIdParamHandler = scopedParamHandler<OrganizationScope, 
 
 export type OrganizationAuthorityHolderScope = OrganizationScope & {
 	authorityHolder: {
-		id: IdLike;
+		id: id.ManagedEntityAuthority;
 		scope: {
 			type: ManagedEntityType;
-			id: IdLike;
+			id: id.Organization | id.Venue | id.Facility;
 			name: string;
-			kind: { id: IdLike; name: string };
+			kind: {
+				id: id.OrganizationType | id.VenueType | id.FacilityType;
+				name: string;
+			};
 		};
 		permissions: {
 			code: AuthorityPermissionCode;
@@ -54,15 +58,15 @@ export type OrganizationAuthorityHolderScope = OrganizationScope & {
 	};
 };
 
-export const authorityIdParamHandler = scopedParamHandler<OrganizationAuthorityHolderScope, IdLike>(
-	idLike("Invalid authority ID"),
-	async (_req, res, _next, authorityId) => {
-		const authorityHolder = await authorityRepository.findAuthorityRelation({
-			subjectType: "organization",
-			subjectRefId: res.locals.organization.id,
-			authorityId: authorityId,
-		});
-		if (authorityHolder == null) throw new NotFoundError("Could not find the authority holder");
-		res.locals.authorityHolder = authorityHolder;
-	},
-);
+export const authorityIdParamHandler = scopedParamHandler<
+	OrganizationAuthorityHolderScope,
+	id.ManagedEntityAuthority
+>(ManagedEntityAuthorityIdSchema(), async (_req, res, _next, authorityId) => {
+	const authorityHolder = await authorityRepository.findAuthorityRelation({
+		subjectType: "organization",
+		subjectRefId: res.locals.organization.id,
+		authorityId: authorityId,
+	});
+	if (authorityHolder == null) throw new NotFoundError("Could not find the authority holder");
+	res.locals.authorityHolder = authorityHolder;
+});

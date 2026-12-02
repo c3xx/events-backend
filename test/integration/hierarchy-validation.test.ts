@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { assert, describe, expect, test } from "vitest";
 import { db, schema } from "@/db/index.js";
+import { OrganizationTypeIdSchema } from "@/lib/common-schema.js";
 import { createEvent } from "@/modules/event/service.js";
 import { addAllowedChildType as addEventAllowedChild } from "@/modules/event-type/children/service.js";
 import { createOrganization } from "@/modules/organization/service.js";
@@ -89,9 +90,13 @@ describe("Type Hierarchy Validation", () => {
 		test("rejects mapping referencing non-existent childId/parentTypeId (FK violation)", async () => {
 			const validOrg = await createTestOrganizationType();
 
-			await expect(addOrgAllowedChild({ id: validOrg.id, childId: 999999 })).rejects.toThrow();
+			await expect(
+				addOrgAllowedChild({ id: validOrg.id, childId: OrganizationTypeIdSchema().parse(999999) }),
+			).rejects.toThrow();
 
-			await expect(addOrgAllowedChild({ id: 999999, childId: validOrg.id })).rejects.toThrow();
+			await expect(
+				addOrgAllowedChild({ id: OrganizationTypeIdSchema().parse(999999), childId: validOrg.id }),
+			).rejects.toThrow();
 		});
 	});
 

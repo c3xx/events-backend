@@ -101,6 +101,7 @@ describe("Organizer Integration Tests", () => {
 				},
 				{ id: admin.id, type: "admin" },
 			);
+			assert("role" in added);
 
 			const freshEvent = await findEventById(event.id);
 			assert(freshEvent != null);
@@ -194,6 +195,8 @@ describe("Organizer Integration Tests", () => {
 				{ id: admin.id, type: "admin" },
 			);
 
+			assert(!("role" in invitation));
+
 			const { user: recipientUser, role: recipientRole } = await setupRecipientUser(
 				coHostOrg.id,
 				guestOrgType.id,
@@ -237,6 +240,8 @@ describe("Organizer Integration Tests", () => {
 				{ id: admin.id, type: "admin" },
 			);
 
+			assert(!("role" in invitation));
+
 			const { user: recipientUser, role: recipientRole } = await setupRecipientUser(
 				coHostOrg.id,
 				guestOrgType.id,
@@ -278,6 +283,7 @@ describe("Organizer Integration Tests", () => {
 				},
 				{ id: admin.id, type: "admin" },
 			);
+			assert(!("role" in invitation));
 
 			await revokeInvitation(
 				event,
@@ -392,6 +398,7 @@ describe("Organizer Integration Tests", () => {
 				coHostOrg.id,
 				guestOrgType.id,
 			);
+			assert(!("role" in invitation));
 
 			await respondToInvitation({ id: recipientUser.id, type: "end_user" }, invitation.id, {
 				roleId: recipientRole.id,
@@ -423,6 +430,8 @@ describe("Organizer Integration Tests", () => {
 				},
 				{ id: admin.id, type: "admin" },
 			);
+
+			assert(!("role" in invitation));
 
 			await revokeInvitation(
 				event,
@@ -471,6 +480,7 @@ describe("Organizer Integration Tests", () => {
 				unrelatedOrg.id,
 				unrelatedOrgType.id,
 			);
+			assert(!("role" in invitation));
 
 			await expect(
 				respondToInvitation({ id: unrelatedUser.id, type: "end_user" }, invitation.id, {

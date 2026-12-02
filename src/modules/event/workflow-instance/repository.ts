@@ -4,7 +4,7 @@ import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
 import { resolveStep } from "./progression.js";
 
-export const findActiveInstance = dbAction(async (eventId: number) => {
+export const findActiveInstance = dbAction(async (eventId: id.Event) => {
 	return await db.query.workflowInstance.findFirst({
 		where: and(
 			eq(schema.workflowInstance.eventId, eventId),
@@ -17,10 +17,13 @@ export const findActiveInstance = dbAction(async (eventId: number) => {
 
 // Recursively find all managed entities related to given organizations.
 export const findAncestorOrganizationManagedEntities = dbAction(
-	async (organizationIds: number[]) => {
+	async (organizationIds: id.Organization[]) => {
 		if (organizationIds.length === 0) return [];
 
-		const rows = await db.execute<{ managed_entity_id: string; type_ref_id: number }>(sql`
+		const rows = await db.execute<{
+			managed_entity_id: id.ManagedEntity;
+			type_ref_id: id.OrganizationType; // todo: venue / fac?
+		}>(sql`
 			WITH RECURSIVE ancestors AS (
 				SELECT id, parent_organization_id, organization_type_id
 				FROM organization
@@ -41,14 +44,14 @@ export const findAncestorOrganizationManagedEntities = dbAction(
 		`);
 
 		return rows.rows.map((r) => ({
-			managedEntityId: Number(r.managed_entity_id),
+			managedEntityId: r.managed_entity_id,
 			managedEntityType: "organization" as const,
 			typeRefId: r.type_ref_id,
 		}));
 	},
 );
 
-export const findVenueManagedEntities = dbAction(async (ids: number[]) => {
+export const findVenueManagedEntities = dbAction(async (ids: id.Venue[]) => {
 	if (ids.length === 0) return [];
 
 	const rows = await db
@@ -79,7 +82,7 @@ export const findVenueManagedEntities = dbAction(async (ids: number[]) => {
 	}));
 });
 
-export const findFacilityManagedEntities = dbAction(async (ids: number[]) => {
+export const findFacilityManagedEntities = dbAction(async (ids: id.Facility[]) => {
 	if (ids.length === 0) return [];
 
 	const rows = await db
@@ -89,11 +92,10 @@ export const findFacilityManagedEntities = dbAction(async (ids: number[]) => {
 			workflowParticipationPolicy: schema.facility.workflowParticipationPolicy,
 			providers: jsonAggDistinct(
 				jsonBuildObject({
-					scope: sql<{
-						type: FacilityProviderEntityType;
-						id: number;
-						name: string;
-					}>`case
+					scope: sql<
+						| { type: "organization"; id: id.Organization; name: string }
+						| { type: "venue"; id: id.Venue; name: string }
+					>`case
 					when ${schema.facilityProvider.providerEntityType} = 'organization'
 					then (
 						select
@@ -165,16 +167,16 @@ export const findFacilityManagedEntities = dbAction(async (ids: number[]) => {
 
 export const insertWorkflowInstance = dbAction(
 	async (data: {
-		eventId: number;
-		submittedBy: number;
+		eventId: id.Event;
+		submittedBy: id.User;
 		steps: {
 			name: string;
 			roles: {
-				roleId: number;
+				roleId: id.Role;
 				targetGroupApprovalCriteria: WorkflowTargetGroupApprovalCriteria;
 				targetGroups: {
-					managedEntityId: number;
-					userRoleIds: number[];
+					managedEntityId: id.ManagedEntity;
+					userRoleIds: id.UserRole[];
 				}[];
 			}[];
 		}[];
@@ -211,7 +213,7 @@ export const insertWorkflowInstance = dbAction(
 
 			if (insertedSteps.length > 1) {
 				const sqlChunks: SQL[] = [];
-				const ids: number[] = [];
+				const ids: id.WorkflowInstanceStep[] = [];
 
 				sqlChunks.push(sql`(case`);
 
@@ -306,7 +308,7 @@ export const insertWorkflowInstance = dbAction(
 	},
 );
 
-export const getLatestWorkflowInstance = dbAction(async (eventId: number) => {
+export const getLatestWorkflowInstance = dbAction(async (eventId: id.Event) => {
 	return await db.query.workflowInstance.findFirst({
 		where: and(
 			eq(schema.workflowInstance.eventId, eventId),
@@ -324,7 +326,7 @@ export const getLatestWorkflowInstance = dbAction(async (eventId: number) => {
 	});
 });
 
-export const getAllWorkflowInstances = dbAction(async (eventId: number) => {
+export const getAllWorkflowInstances = dbAction(async (eventId: id.Event) => {
 	return await db
 		.select({
 			id: schema.workflowInstance.id,
@@ -344,23 +346,25 @@ export const getAllWorkflowInstances = dbAction(async (eventId: number) => {
 		.orderBy(desc(schema.workflowInstance.createdAt));
 });
 
-export const getWorkflowInstance = dbAction(async (eventId: number, workflowInstanceId: number) => {
-	return await db.query.workflowInstance.findFirst({
-		where: and(
-			eq(schema.workflowInstance.eventId, eventId),
-			eq(schema.workflowInstance.id, workflowInstanceId),
-			isNull(schema.workflowInstance.deletedAt),
-		),
-		columns: {
-			id: true,
-			createdAt: true,
-			initialStepId: true,
-			status: true,
-			completedAt: true,
-		},
-		with: workflowInstanceWith,
-	});
-});
+export const getWorkflowInstance = dbAction(
+	async (eventId: id.Event, workflowInstanceId: id.WorkflowInstance) => {
+		return await db.query.workflowInstance.findFirst({
+			where: and(
+				eq(schema.workflowInstance.eventId, eventId),
+				eq(schema.workflowInstance.id, workflowInstanceId),
+				isNull(schema.workflowInstance.deletedAt),
+			),
+			columns: {
+				id: true,
+				createdAt: true,
+				initialStepId: true,
+				status: true,
+				completedAt: true,
+			},
+			with: workflowInstanceWith,
+		});
+	},
+);
 
 const workflowInstanceWith = {
 	submitter: {
@@ -469,64 +473,69 @@ const workflowInstanceWith = {
 	},
 } as const;
 
-export const abortWorkflowInstance = dbAction(async (instanceId: number, eventId: number) => {
-	await db.transaction(async (tx) => {
-		await tx
-			.update(schema.workflowInstance)
-			.set({ status: "aborted", completedAt: sql`now()` })
-			.where(
-				and(eq(schema.workflowInstance.id, instanceId), isNull(schema.workflowInstance.deletedAt)),
-			);
-
-		await tx
-			.update(schema.workflowInstanceStep)
-			.set({ status: "skipped", completedAt: sql`now()` })
-			.where(
-				and(
-					eq(schema.workflowInstanceStep.instanceId, instanceId),
-					inArray(schema.workflowInstanceStep.status, ["pending", "active", "blocked"]),
-					isNull(schema.workflowInstanceStep.deletedAt),
-				),
-			);
-
-		await tx
-			.update(schema.workflowInstanceStepAssignment)
-			.set({ status: "skipped", completedAt: sql`now()` })
-			.where(
-				and(
-					eq(schema.workflowInstanceStepAssignment.status, "pending"),
-					isNull(schema.workflowInstanceStepAssignment.deletedAt),
-					inArray(
-						schema.workflowInstanceStepAssignment.targetGroupId,
-						tx
-							.select({ id: schema.workflowInstanceStepTargetGroup.id })
-							.from(schema.workflowInstanceStepTargetGroup)
-							.innerJoin(
-								schema.workflowInstanceStepRole,
-								eq(
-									schema.workflowInstanceStepTargetGroup.stepRoleId,
-									schema.workflowInstanceStepRole.id,
-								),
-							)
-							.innerJoin(
-								schema.workflowInstanceStep,
-								eq(schema.workflowInstanceStepRole.stepId, schema.workflowInstanceStep.id),
-							)
-							.where(
-								and(
-									eq(schema.workflowInstanceStep.instanceId, instanceId),
-									isNull(schema.workflowInstanceStepTargetGroup.deletedAt),
-									isNull(schema.workflowInstanceStepRole.deletedAt),
-									isNull(schema.workflowInstanceStep.deletedAt),
-								),
-							),
+export const abortWorkflowInstance = dbAction(
+	async (instanceId: id.WorkflowInstance, eventId: id.Event) => {
+		await db.transaction(async (tx) => {
+			await tx
+				.update(schema.workflowInstance)
+				.set({ status: "aborted", completedAt: sql`now()` })
+				.where(
+					and(
+						eq(schema.workflowInstance.id, instanceId),
+						isNull(schema.workflowInstance.deletedAt),
 					),
-				),
-			);
+				);
 
-		await tx
-			.update(schema.event)
-			.set({ status: "draft" })
-			.where(and(eq(schema.event.id, eventId), isNull(schema.event.deletedAt)));
-	});
-});
+			await tx
+				.update(schema.workflowInstanceStep)
+				.set({ status: "skipped", completedAt: sql`now()` })
+				.where(
+					and(
+						eq(schema.workflowInstanceStep.instanceId, instanceId),
+						inArray(schema.workflowInstanceStep.status, ["pending", "active", "blocked"]),
+						isNull(schema.workflowInstanceStep.deletedAt),
+					),
+				);
+
+			await tx
+				.update(schema.workflowInstanceStepAssignment)
+				.set({ status: "skipped", completedAt: sql`now()` })
+				.where(
+					and(
+						eq(schema.workflowInstanceStepAssignment.status, "pending"),
+						isNull(schema.workflowInstanceStepAssignment.deletedAt),
+						inArray(
+							schema.workflowInstanceStepAssignment.targetGroupId,
+							tx
+								.select({ id: schema.workflowInstanceStepTargetGroup.id })
+								.from(schema.workflowInstanceStepTargetGroup)
+								.innerJoin(
+									schema.workflowInstanceStepRole,
+									eq(
+										schema.workflowInstanceStepTargetGroup.stepRoleId,
+										schema.workflowInstanceStepRole.id,
+									),
+								)
+								.innerJoin(
+									schema.workflowInstanceStep,
+									eq(schema.workflowInstanceStepRole.stepId, schema.workflowInstanceStep.id),
+								)
+								.where(
+									and(
+										eq(schema.workflowInstanceStep.instanceId, instanceId),
+										isNull(schema.workflowInstanceStepTargetGroup.deletedAt),
+										isNull(schema.workflowInstanceStepRole.deletedAt),
+										isNull(schema.workflowInstanceStep.deletedAt),
+									),
+								),
+						),
+					),
+				);
+
+			await tx
+				.update(schema.event)
+				.set({ status: "draft" })
+				.where(and(eq(schema.event.id, eventId), isNull(schema.event.deletedAt)));
+		});
+	},
+);

@@ -11,7 +11,7 @@ export async function getEventInvitations(event: EventScope["event"]) {
 
 export async function revokeInvitation(
 	event: EventScope["event"],
-	invitationId: number,
+	invitationId: id.EventOrganizerInvitation,
 	input: RevokeInvitationSchema,
 	user: AuthenticatedUser,
 ) {

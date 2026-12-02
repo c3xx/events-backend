@@ -18,7 +18,10 @@ export async function getAllWorkflowInstances(event: EventScope["event"]) {
 	return instances;
 }
 
-export async function getWorkflowInstance(event: EventScope["event"], workflowInstanceId: number) {
+export async function getWorkflowInstance(
+	event: EventScope["event"],
+	workflowInstanceId: id.WorkflowInstance,
+) {
 	const instance = await repository.getWorkflowInstance(event.id, workflowInstanceId);
 	if (instance == null) {
 		throw new NotFoundError("No workflow instance found");
@@ -29,7 +32,7 @@ export async function getWorkflowInstance(event: EventScope["event"], workflowIn
 
 export async function abortWorkflowInstance(
 	event: EventScope["event"],
-	instanceId: number,
+	instanceId: id.WorkflowInstance,
 	user: AuthenticatedUser,
 ) {
 	const hostOrganizers = event.organizers.filter((o) => o.role === "host");

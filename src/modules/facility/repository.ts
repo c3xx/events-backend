@@ -97,7 +97,7 @@ export const findFacilities = dbAction(
 export const insertFacility = dbAction(
 	async (data: {
 		name: string;
-		typeId: number;
+		typeId: id.FacilityType;
 		association: FacilityAssociationMethod;
 		overlapPolicy: FacilityOverlapPolicy;
 		workflowParticipationPolicy: FacilityWorkflowParticipationPolicy;
@@ -120,7 +120,7 @@ export const insertFacility = dbAction(
 	},
 );
 
-export const findFacilityById = dbAction(async (id: number) => {
+export const findFacilityById = dbAction(async (id: id.Facility) => {
 	const [facility] = await db
 		.select({
 			id: schema.facility.id,
@@ -138,10 +138,10 @@ export const findFacilityById = dbAction(async (id: number) => {
 					id: schema.facilityProvider.id,
 					scope: sql<{
 						type: FacilityProviderEntityType; // todo: search for this and add "facility" where matterss
-						id: number;
+						id: id.Organization | id.Venue;
 						name: string;
 						kind: {
-							id: number;
+							id: id.OrganizationType | id.VenueType;
 							name: string;
 						};
 					}>`case
@@ -208,7 +208,7 @@ export const findFacilityById = dbAction(async (id: number) => {
 });
 
 export const changeAvailability = dbAction(
-	async (facilityId: number, data: { availability: boolean }) => {
+	async (facilityId: id.Facility, data: { availability: boolean }) => {
 		await db
 			.update(schema.facility)
 			.set({
@@ -218,7 +218,7 @@ export const changeAvailability = dbAction(
 	},
 );
 
-export const findFacilityanagedEntity = dbAction(async (facilityId: number) => {
+export const findFacilityanagedEntity = dbAction(async (facilityId: id.Facility) => {
 	const [relatedManagedEntity] = await db
 		.select({ id: schema.managedEntity.id })
 		.from(schema.managedEntity)

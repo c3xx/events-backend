@@ -6,7 +6,7 @@ export async function getFacilityTypes() {
 	return await repository.getFacilityTypes();
 }
 
-export async function getFacilityType(facilityTypeId: number) {
+export async function getFacilityType(facilityTypeId: id.FacilityType) {
 	const facilityType = await repository.findFacilityTypeById(facilityTypeId);
 	if (facilityType == null) throw new NotFoundError("Could not find the facility type");
 	return facilityType;

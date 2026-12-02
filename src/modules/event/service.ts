@@ -114,16 +114,16 @@ export async function getEvents(user: AuthenticatedUser, filter: schemas.GetEven
 }
 
 type InstanceInsertData = {
-	eventId: number;
-	submittedBy: number;
+	eventId: id.Event;
+	submittedBy: id.UserRole;
 	steps: {
 		name: string;
 		roles: {
-			roleId: number;
+			roleId: id.Role;
 			targetGroupApprovalCriteria: WorkflowTargetGroupApprovalCriteria;
 			targetGroups: {
-				managedEntityId: number;
-				userRoleIds: number[];
+				managedEntityId: id.ManagedEntity;
+				userRoleIds: id.UserRole[];
 			}[];
 		}[];
 	}[];
@@ -218,9 +218,9 @@ export async function submitEvent(user: AuthenticatedUser, event: EventScope["ev
 		await workflowInstanceRepository.findAncestorOrganizationManagedEntities(allOrganizationIds); // all responsible organizations + their ancestors
 
 	const allManagedEntities: {
-		managedEntityId: number;
+		managedEntityId: id.ManagedEntity;
 		managedEntityType: ManagedEntityType;
-		typeRefId: number;
+		typeRefId: id.OrganizationType | id.VenueType | id.FacilityType;
 	}[] = [
 		...orgManagedEntities,
 		...venues.map((v) => ({
@@ -242,7 +242,7 @@ export async function submitEvent(user: AuthenticatedUser, event: EventScope["ev
 
 	const assignments = await roleRepository.findAssignmentsForRoles(roleIds, allManagedEntityIds); // Find the userRole of all roles in the related managed entities
 
-	const entitiesByTypeAndKind = new Map<string, number[]>();
+	const entitiesByTypeAndKind = new Map<string, id.ManagedEntity[]>();
 	// create a map for storing (enityType,typeRef)=>managedEnitityIds[]
 	// e.g (Organization, club)=>[CodingClub, CSI]
 
@@ -258,7 +258,7 @@ export async function submitEvent(user: AuthenticatedUser, event: EventScope["ev
 		managedEntityIds.push(entity.managedEntityId);
 	}
 
-	const assignmentMap = new Map<string, number[]>();
+	const assignmentMap = new Map<string, id.UserRole[]>();
 	//create a map for storing (roleId,enityId)=>userRoleIds[]
 	// e.g (clubHead, CodingClub)=>[userRole A,userRole B]
 	for (const assignment of assignments) {

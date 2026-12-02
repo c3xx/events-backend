@@ -1,5 +1,6 @@
+import { EventIdSchema } from "@/lib/common-schema.js";
 import { ForbiddenError, NotFoundError } from "@/lib/errors.js";
-import { getAuthenticatedUser, idLike, scopedParamHandler } from "@/lib/helpers.js";
+import { getAuthenticatedUser, scopedParamHandler } from "@/lib/helpers.js";
 import * as eventRepository from "@/modules/event/repository.js";
 import * as permissionRepository from "@/modules/permission/repository.js";
 import * as authorityRepository from "@/repositories/managed-entity-authority.js";
@@ -7,7 +8,7 @@ import { hasPermissionInManagedEntity } from "../permission/repository.js";
 
 export type EventScope = {
 	event: {
-		id: number;
+		id: id.Event;
 		title: string;
 		expectedParticipants: number;
 		requestDetails: string;
@@ -16,43 +17,43 @@ export type EventScope = {
 		startsAt: string;
 		endsAt: string;
 		type: {
-			id: number;
+			id: id.EventType;
 			name: string;
 			collaborationPolicy: EventTypeCollaborationPolicy;
 			venuePolicy: EventTypeVenuePolicy;
 		};
 		category: {
-			id: number;
+			id: id.EventCategory;
 			name: string;
 		};
 		parentEvent: {
-			id: number;
+			id: id.Event;
 			title: string;
 		} | null;
 		organizers: {
-			id: number;
+			id: id.EventOrganizer;
 			organization: {
-				id: number;
+				id: id.Organization;
 				name: string;
 			};
 			role: EventOrganizerRole;
 		}[];
 		venueAllotments: {
-			id: number;
+			id: id.VenueAllotment;
 			startsAt: string;
 			endsAt: string;
 			venue: {
-				id: number;
+				id: id.Venue;
 				name: string;
 			};
 			facilities: {
-				id: number;
-				venueAllotmentId: number | null;
+				id: id.EventFacility;
+				venueAllotmentId: id.VenueAllotment | null;
 				facility: {
-					id: number;
+					id: id.Facility;
 					name: string;
 					type: {
-						id: number;
+						id: id.FacilityType;
 						name: string;
 					};
 					isAvailable: boolean;
@@ -60,13 +61,13 @@ export type EventScope = {
 			}[];
 		}[];
 		facilities: {
-			id: number;
-			venueAllotmentId: number | null;
+			id: id.EventFacility;
+			venueAllotmentId: id.VenueAllotment | null;
 			facility: {
-				id: number;
+				id: id.Facility;
 				name: string;
 				type: {
-					id: number;
+					id: id.FacilityType;
 					name: string;
 				};
 				isAvailable: boolean;
@@ -75,8 +76,8 @@ export type EventScope = {
 	};
 };
 
-export const eventIdParamHandler = scopedParamHandler<EventScope, number>(
-	idLike("Invalid event ID"),
+export const eventIdParamHandler = scopedParamHandler<EventScope, id.Event>(
+	EventIdSchema(),
 	async (_req, res, _next, eventId) => {
 		const user = getAuthenticatedUser(_req);
 		const event = await eventRepository.findEventById(eventId);

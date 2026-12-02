@@ -98,9 +98,12 @@ export const workflowTargetGroupApprovalCriteriaEnum = pgEnum(
 export const managedEntity = pgTable(
 	"managed_entity",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.ManagedEntity>(),
 		managedEntityType: managedEntityTypeEnum().notNull(),
-		refId: integer().notNull(),
+		refId: integer().notNull().$type<id.Organization | id.Venue | id.Facility>(),
 		...fields("common", "soft-delete"),
 	},
 	(t) => [uniqueIndex().on(t.managedEntityType, t.refId).where(isNull(t.deletedAt))],
@@ -114,7 +117,7 @@ export const managedEntityRelations = relations(managedEntity, (r) => ({
 export const user = pgTable(
 	"user",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity().$type<id.User>(),
 		type: userTypeEnum().notNull(),
 		fullName: text().notNull(),
 		email: text().notNull(),
@@ -140,12 +143,12 @@ export const userRelations = relations(user, (r) => ({
 export const role = pgTable(
 	"role",
 	{
-		id: smallint().primaryKey().generatedAlwaysAsIdentity(),
+		id: smallint().primaryKey().generatedAlwaysAsIdentity().$type<id.Role>(),
 		name: text().notNull(),
 		managedEntityType:
 			managedEntityTypeEnum() // to which type of managed entity this role belongs to.
 				.notNull(),
-		typeRefId: integer().notNull(), // soft-fk(organizationType, venueType), since roles belong under institution, dept, lab, hall, etc.
+		typeRefId: integer().notNull().$type<id.OrganizationType | id.VenueType | id.FacilityType>(), // soft-fk(organizationType, venueType), since roles belong under institution, dept, lab, hall, etc.
 		...fields("common", "soft-delete"),
 	},
 	(t) => [
@@ -165,16 +168,19 @@ export const roleRelations = relations(role, (r) => ({
 export const userRole = pgTable(
 	"user_role",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity().$type<id.UserRole>(),
 		userId: bigint({ mode: "number" })
 			.references(() => user.id)
-			.notNull(),
+			.notNull()
+			.$type<id.User>(),
 		roleId: smallint()
 			.references(() => role.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Role>(),
 		managedEntityId: bigint({ mode: "number" })
 			.references(() => managedEntity.id)
-			.notNull(),
+			.notNull()
+			.$type<id.ManagedEntity>(),
 		isActive: boolean().notNull().default(true),
 		...fields("common", "soft-delete"),
 	},
@@ -200,10 +206,14 @@ export const userRoleRelations = relations(userRole, (r) => ({
 export const userPasswordToken = pgTable(
 	"user_password_token",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.UserPasswordToken>(),
 		userId: bigint({ mode: "number" })
 			.references(() => user.id, { onDelete: "cascade" })
-			.notNull(),
+			.notNull()
+			.$type<id.User>(),
 		tokenHash: text().notNull(),
 		type: passwordTokenTypeEnum().notNull(),
 		usedAt: timestamp({ mode: "string", withTimezone: true }),
@@ -226,7 +236,7 @@ export const userPasswordTokenRelations = relations(userPasswordToken, (r) => ({
 export const permission = pgTable(
 	"permission",
 	{
-		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		id: integer().primaryKey().generatedAlwaysAsIdentity().$type<id.Permission>(),
 		type: permissionTypeEnum().notNull(),
 		code: text().notNull(),
 		description: text().notNull(),
@@ -245,10 +255,12 @@ export const rolePermission = pgTable(
 	{
 		permissionId: integer()
 			.references(() => permission.id, { onDelete: "cascade" })
-			.notNull(),
+			.notNull()
+			.$type<id.Permission>(),
 		roleId: smallint()
 			.references(() => role.id, { onDelete: "cascade" }) // note: but roles can be soft-deleted, so, will need to handle it there.
-			.notNull(),
+			.notNull()
+			.$type<id.Role>(),
 		...fields("common"), // goes hard
 	},
 	(t) => [primaryKey({ columns: [t.roleId, t.permissionId] })],
@@ -268,7 +280,7 @@ export const rolePermissionRelations = relations(rolePermission, (r) => ({
 export const organizationType = pgTable(
 	"organization_type",
 	{
-		id: smallint().primaryKey().generatedAlwaysAsIdentity(),
+		id: smallint().primaryKey().generatedAlwaysAsIdentity().$type<id.OrganizationType>(),
 		name: text().notNull(), // institution, department, club, cgpu
 		...fields("common", "soft-delete"),
 	},
@@ -291,10 +303,12 @@ export const organizationTypeAllowedParent = pgTable(
 	{
 		childTypeId: smallint()
 			.references(() => organizationType.id)
-			.notNull(),
+			.notNull()
+			.$type<id.OrganizationType>(),
 		parentTypeId: smallint()
 			.references(() => organizationType.id)
-			.notNull(),
+			.notNull()
+			.$type<id.OrganizationType>(),
 		...fields("common"), // no soft-deletes :)
 	},
 	(t) => [primaryKey({ columns: [t.childTypeId, t.parentTypeId] })],
@@ -319,12 +333,15 @@ export const organizationTypeAllowedParentRelations = relations(
 export const organization = pgTable(
 	"organization",
 	{
-		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		id: integer().primaryKey().generatedAlwaysAsIdentity().$type<id.Organization>(),
 		name: text().notNull(),
 		organizationTypeId: smallint()
 			.references(() => organizationType.id)
-			.notNull(),
-		parentOrganizationId: integer().references((): AnyPgColumn => organization.id),
+			.notNull()
+			.$type<id.OrganizationType>(),
+		parentOrganizationId: integer()
+			.references((): AnyPgColumn => organization.id)
+			.$type<id.Organization>(),
 		isActive: boolean().notNull().default(true),
 		...fields("common", "soft-delete"),
 	},
@@ -357,13 +374,18 @@ export const organizationRelations = relations(organization, (r) => ({
 export const managedEntityAuthority = pgTable(
 	"managed_entity_authority",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.ManagedEntityAuthority>(),
 		holderId: bigint({ mode: "number" })
 			.references(() => managedEntity.id)
-			.notNull(),
+			.notNull()
+			.$type<id.ManagedEntity>(),
 		subjectId: bigint({ mode: "number" })
 			.references(() => managedEntity.id)
-			.notNull(),
+			.notNull()
+			.$type<id.ManagedEntity>(),
 		...fields("common", "soft-delete"),
 	},
 	(t) => [
@@ -379,13 +401,18 @@ export const managedEntityAuthorityRelations = relations(managedEntityAuthority,
 export const managedEntityAuthorityPermission = pgTable(
 	"managed_entity_authority_permission",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.ManagedEntityAuthorityPermission>(),
 		authorityId: bigint({ mode: "number" })
 			.references(() => managedEntityAuthority.id)
-			.notNull(),
+			.notNull()
+			.$type<id.ManagedEntityAuthority>(),
 		permissionId: integer()
 			.references(() => permission.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Permission>(),
 		...fields("common"), // it is also hard just like role-permissions
 	},
 	(t) => [unique().on(t.authorityId, t.permissionId)],
@@ -408,7 +435,7 @@ export const managedEntityAuthorityPermissionRelations = relations(
 export const venueType = pgTable(
 	"venue_type",
 	{
-		id: smallint().primaryKey().generatedAlwaysAsIdentity(),
+		id: smallint().primaryKey().generatedAlwaysAsIdentity().$type<id.VenueType>(),
 		name: text().notNull(), // lab, hall, auditorium, seminar hall
 		...fields("common", "soft-delete"),
 	},
@@ -423,12 +450,15 @@ export const venueTypeRelations = relations(venueType, (r) => ({
 export const venue = pgTable(
 	"venue",
 	{
-		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		id: integer().primaryKey().generatedAlwaysAsIdentity().$type<id.Venue>(),
 		name: text().notNull(),
 		venueTypeId: smallint()
 			.references(() => venueType.id)
-			.notNull(),
-		organizationId: integer().references(() => organization.id),
+			.notNull()
+			.$type<id.VenueType>(),
+		organizationId: integer()
+			.references(() => organization.id)
+			.$type<id.Organization>(),
 		accessLevel: venueAccessLevelEnum().notNull(),
 		isAvailable: boolean().notNull(),
 		unavailabilityReason: text(),
@@ -460,7 +490,7 @@ export const venueRelations = relations(venue, (r) => ({
 export const facilityType = pgTable(
 	"facility_type",
 	{
-		id: smallint().primaryKey().generatedAlwaysAsIdentity(),
+		id: smallint().primaryKey().generatedAlwaysAsIdentity().$type<id.FacilityType>(),
 		name: text().notNull(),
 
 		...fields("common", "soft-delete"),
@@ -476,11 +506,12 @@ export const facilityTypeRelations = relations(facilityType, (r) => ({
 export const facility = pgTable(
 	"facility",
 	{
-		id: smallint().primaryKey().generatedAlwaysAsIdentity(),
+		id: smallint().primaryKey().generatedAlwaysAsIdentity().$type<id.Facility>(),
 		name: text().notNull(),
 		typeId: smallint()
 			.references(() => facilityType.id)
-			.notNull(),
+			.notNull()
+			.$type<id.FacilityType>(),
 		isAvailable: boolean().notNull(),
 		// unavailabilityReason: text(), // todo
 
@@ -501,12 +532,13 @@ export const facilityRelations = relations(facility, (r) => ({
 export const facilityProvider = pgTable(
 	"facility_provider",
 	{
-		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		id: integer().primaryKey().generatedAlwaysAsIdentity().$type<id.FacilityProvider>(),
 		facilityId: smallint()
 			.references(() => facility.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Facility>(),
 		providerEntityType: facilityProviderEntityTypeEnum().notNull(),
-		providerEntityRefId: integer().notNull(),
+		providerEntityRefId: integer().notNull().$type<id.Organization | id.Venue>(),
 		...fields("common", "soft-delete"),
 	},
 	(t) => [
@@ -527,14 +559,21 @@ export const facilityProviderRelations = relations(facilityProvider, (r) => ({
 export const eventFacility = pgTable(
 	"event_facility",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.EventFacility>(),
 		eventId: bigint({ mode: "number" })
 			.references(() => event.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Event>(),
 		facilityId: integer()
 			.references(() => facility.id)
-			.notNull(),
-		venueAllotmentId: bigint({ mode: "number" }).references(() => venueAllotment.id),
+			.notNull()
+			.$type<id.Facility>(),
+		venueAllotmentId: bigint({ mode: "number" })
+			.references(() => venueAllotment.id)
+			.$type<id.VenueAllotment>(),
 
 		...fields("common", "soft-delete"),
 	},
@@ -554,11 +593,12 @@ export const eventFacility = pgTable(
 export const eventType = pgTable(
 	"event_type",
 	{
-		id: smallint().primaryKey().generatedAlwaysAsIdentity(),
+		id: smallint().primaryKey().generatedAlwaysAsIdentity().$type<id.EventType>(),
 		name: text().notNull(),
 		workflowTemplateId: integer()
 			.references(() => workflowTemplate.id)
-			.notNull(),
+			.notNull()
+			.$type<id.WorkflowTemplate>(),
 		isActive: boolean().notNull().default(true),
 
 		// attributes
@@ -585,10 +625,12 @@ export const eventTypeAllowedParent = pgTable(
 	{
 		childTypeId: smallint()
 			.references(() => eventType.id)
-			.notNull(),
+			.notNull()
+			.$type<id.EventType>(),
 		parentTypeId: smallint()
 			.references(() => eventType.id)
-			.notNull(),
+			.notNull()
+			.$type<id.EventType>(),
 		...fields("common"),
 	},
 	(t) => [primaryKey({ columns: [t.childTypeId, t.parentTypeId] })],
@@ -610,7 +652,7 @@ export const eventTypeAllowedParentRelations = relations(eventTypeAllowedParent,
 export const eventCategory = pgTable(
 	"event_category",
 	{
-		id: smallint().primaryKey().generatedAlwaysAsIdentity(),
+		id: smallint().primaryKey().generatedAlwaysAsIdentity().$type<id.EventCategory>(),
 		name: text().notNull(),
 		isActive: boolean().notNull().default(true),
 		...fields("common", "soft-delete"),
@@ -625,23 +667,28 @@ export const eventCategoryRelations = relations(eventCategory, (r) => ({
 export const event = pgTable(
 	"event",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity().$type<id.Event>(),
 		title: text().notNull(),
 		typeId: smallint()
 			.references(() => eventType.id)
-			.notNull(),
+			.notNull()
+			.$type<id.EventType>(),
 		categoryId: smallint()
 			.references(() => eventCategory.id)
-			.notNull(),
+			.notNull()
+			.$type<id.EventCategory>(),
 		expectedParticipants: integer().notNull(),
 		requestDetails: text().notNull(),
 		status: eventStatusEnum().notNull(),
-		parentEventId: bigint({ mode: "number" }).references((): AnyPgColumn => event.id),
+		parentEventId: bigint({ mode: "number" })
+			.references((): AnyPgColumn => event.id)
+			.$type<id.Event>(),
 		startsAt: timestamp({ mode: "string", withTimezone: true }).notNull(),
 		endsAt: timestamp({ mode: "string", withTimezone: true }).notNull(),
 		createdBy: bigint({ mode: "number" })
 			.references(() => user.id)
-			.notNull(),
+			.notNull()
+			.$type<id.User>(),
 		...fields("common", "soft-delete"),
 	},
 	(t) => [
@@ -685,13 +732,18 @@ export const eventRelations = relations(event, (r) => ({
 export const venueAllotment = pgTable(
 	"venue_allotment",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.VenueAllotment>(),
 		venueId: integer()
 			.references(() => venue.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Venue>(),
 		eventId: bigint({ mode: "number" })
 			.references(() => event.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Event>(),
 		startsAt: timestamp({ mode: "string", withTimezone: true }).notNull(),
 		endsAt: timestamp({ mode: "string", withTimezone: true }).notNull(),
 		...fields("common", "soft-delete"),
@@ -713,15 +765,22 @@ export const venueAllotmentRelations = relations(venueAllotment, (r) => ({
 export const eventOrganizer = pgTable(
 	"event_organizer",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.EventOrganizer>(),
 		eventId: bigint({ mode: "number" })
 			.references(() => event.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Event>(),
 		organizationId: integer()
 			.references(() => organization.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Organization>(),
 		role: eventOrganizerRoleEnum().notNull(),
-		invitationId: bigint({ mode: "number" }).references(() => eventOrganizerInvitation.id),
+		invitationId: bigint({ mode: "number" })
+			.references(() => eventOrganizerInvitation.id)
+			.$type<id.EventOrganizerInvitation>(),
 		...fields("common", "soft-delete"),
 	},
 	(t) => [uniqueIndex().on(t.eventId, t.organizationId).where(isNull(t.deletedAt))],
@@ -746,22 +805,31 @@ export const eventOrganizerRelations = relations(eventOrganizer, (r) => ({
 export const eventOrganizerInvitation = pgTable(
 	"event_organizer_invitation",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.EventOrganizerInvitation>(),
 		eventId: bigint({ mode: "number" })
 			.references(() => event.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Event>(),
 		intendedRole: eventOrganizerInvitationRoleEnum().notNull(),
 		invitedAt: timestamp({ mode: "string", withTimezone: true }).defaultNow().notNull(),
 		invitedByUserId: bigint({ mode: "number" })
 			.references(() => userRole.id)
-			.notNull(),
+			.notNull()
+			.$type<id.UserRole>(),
 		senderOrganizationId: integer()
 			.references(() => organization.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Organization>(),
 		recipientOrganizationId: integer()
 			.references(() => organization.id)
-			.notNull(),
-		respondedByUserId: bigint({ mode: "number" }).references(() => userRole.id),
+			.notNull()
+			.$type<id.Organization>(),
+		respondedByUserId: bigint({ mode: "number" })
+			.references(() => userRole.id)
+			.$type<id.UserRole>(),
 		status: eventOrganizerInvitationStatusEnum().default("pending").notNull(),
 		closedAt: timestamp({ mode: "string", withTimezone: true }),
 		...fields("common", "soft-delete"),
@@ -810,10 +878,11 @@ export const eventOrganizerInvitationRelations = relations(eventOrganizerInvitat
 export const eventReport = pgTable(
 	"event_report",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity().$type<id.EventReport>(),
 		eventId: bigint({ mode: "number" })
 			.references(() => event.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Event>(),
 		details: text().notNull(),
 		submittedAt: timestamp({ mode: "string", withTimezone: true }).defaultNow().notNull(),
 		...fields("common", "soft-delete"),
@@ -834,10 +903,12 @@ export const eventReportRelations = relations(eventReport, (r) => ({
 export const workflowTemplate = pgTable(
 	"workflow_template",
 	{
-		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		id: integer().primaryKey().generatedAlwaysAsIdentity().$type<id.WorkflowTemplate>(),
 
 		name: text().notNull(),
-		initialStepId: integer().references(() => workflowTemplateStep.id),
+		initialStepId: integer()
+			.references(() => workflowTemplateStep.id)
+			.$type<id.WorkflowTemplateStep>(),
 
 		...fields("common", "soft-delete"),
 	},
@@ -862,13 +933,16 @@ export const workflowTemplateRelations = relations(workflowTemplate, (r) => ({
 export const workflowTemplateStep = pgTable(
 	"workflow_template_step",
 	{
-		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		id: integer().primaryKey().generatedAlwaysAsIdentity().$type<id.WorkflowTemplateStep>(),
 		templateId: integer()
 			.references((): AnyPgColumn => workflowTemplate.id)
-			.notNull(),
+			.notNull()
+			.$type<id.WorkflowTemplate>(),
 
 		name: text().notNull(),
-		nextStepId: integer().references((): AnyPgColumn => workflowTemplateStep.id),
+		nextStepId: integer()
+			.references((): AnyPgColumn => workflowTemplateStep.id)
+			.$type<id.WorkflowTemplateStep>(),
 
 		...fields("common", "soft-delete"),
 	},
@@ -896,14 +970,16 @@ export const workflowTemplateStepRelations = relations(workflowTemplateStep, (r)
 export const workflowTemplateStepRole = pgTable(
 	"workflow_template_step_role",
 	{
-		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		id: integer().primaryKey().generatedAlwaysAsIdentity().$type<id.WorkflowTemplateStepRole>(),
 		stepId: integer()
 			.references(() => workflowTemplateStep.id)
-			.notNull(),
+			.notNull()
+			.$type<id.WorkflowTemplateStep>(),
 
 		roleId: smallint()
 			.references(() => role.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Role>(),
 
 		targetGroupApprovalCriteria: workflowTargetGroupApprovalCriteriaEnum().notNull(),
 
@@ -927,15 +1003,22 @@ export const workflowTemplateStepRoleRelations = relations(workflowTemplateStepR
 export const workflowInstance = pgTable(
 	"workflow_instance",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.WorkflowInstance>(),
 		eventId: bigint({ mode: "number" })
 			.references(() => event.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Event>(),
 		submittedBy: bigint({ mode: "number" })
 			.references(() => user.id)
-			.notNull(),
+			.notNull()
+			.$type<id.User>(),
 
-		initialStepId: bigint({ mode: "number" }).references(() => workflowInstanceStep.id),
+		initialStepId: bigint({ mode: "number" })
+			.references(() => workflowInstanceStep.id)
+			.$type<id.WorkflowInstanceStep>(),
 		status: workflowInstanceStatusEnum().notNull(),
 
 		completedAt: timestamp({ mode: "string", withTimezone: true }),
@@ -967,12 +1050,18 @@ export const workflowInstanceRelations = relations(workflowInstance, (r) => ({
 export const workflowInstanceStep = pgTable(
 	"workflow_instance_step",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.WorkflowInstanceStep>(),
 		instanceId: bigint({ mode: "number" })
 			.references((): AnyPgColumn => workflowInstance.id)
-			.notNull(),
+			.notNull()
+			.$type<id.WorkflowInstance>(),
 
-		nextStepId: bigint({ mode: "number" }).references((): AnyPgColumn => workflowInstanceStep.id),
+		nextStepId: bigint({ mode: "number" })
+			.references((): AnyPgColumn => workflowInstanceStep.id)
+			.$type<id.WorkflowInstanceStep>(),
 		status: workflowInstanceStepStatusEnum().notNull(),
 		name: text().notNull(),
 
@@ -1003,14 +1092,19 @@ export const workflowInstanceStepRelations = relations(workflowInstanceStep, (r)
 export const workflowInstanceStepRole = pgTable(
 	"workflow_instance_step_role",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.WorkflowInstanceStepRole>(),
 		stepId: bigint({ mode: "number" })
 			.references(() => workflowInstanceStep.id)
-			.notNull(),
+			.notNull()
+			.$type<id.WorkflowInstanceStep>(),
 
 		roleId: smallint()
 			.references(() => role.id)
-			.notNull(),
+			.notNull()
+			.$type<id.Role>(),
 
 		targetGroupApprovalCriteria: workflowTargetGroupApprovalCriteriaEnum().notNull(),
 
@@ -1034,14 +1128,19 @@ export const workflowInstanceStepRoleRelations = relations(workflowInstanceStepR
 export const workflowInstanceStepTargetGroup = pgTable(
 	"workflow_instance_step_target_group",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.WorkflowInstanceStepTargetGroup>(),
 		stepRoleId: bigint({ mode: "number" })
 			.references(() => workflowInstanceStepRole.id)
-			.notNull(),
+			.notNull()
+			.$type<id.WorkflowInstanceStepRole>(),
 
 		managedEntityId: bigint({ mode: "number" })
 			.references(() => managedEntity.id)
-			.notNull(),
+			.notNull()
+			.$type<id.ManagedEntity>(),
 
 		...fields("common", "soft-delete"),
 	},
@@ -1066,14 +1165,19 @@ export const workflowInstanceStepTargetGroupRelations = relations(
 export const workflowInstanceStepAssignment = pgTable(
 	"workflow_instance_step_assignment",
 	{
-		id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.WorkflowInstanceStepAssignment>(),
 		targetGroupId: bigint({ mode: "number" })
 			.references(() => workflowInstanceStepTargetGroup.id)
-			.notNull(),
+			.notNull()
+			.$type<id.WorkflowInstanceStepTargetGroup>(),
 
 		userRoleId: bigint({ mode: "number" })
 			.references(() => userRole.id)
-			.notNull(),
+			.notNull()
+			.$type<id.UserRole>(),
 		status: workflowInstanceStepAssignmentStatusEnum().notNull(),
 		remarks: text(),
 

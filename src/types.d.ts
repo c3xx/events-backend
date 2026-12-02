@@ -3,11 +3,15 @@ import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import type { PgEnum, PgTransaction } from "drizzle-orm/pg-core";
 import type * as express from "express";
 import type { JWTPayload } from "jose";
+import type z from "zod";
 import type { schema } from "@/db/index.ts";
 import type { AUTHORITY_PERMISSIONS, USER_PERMISSIONS } from "@/lib/constants.ts";
 import type { ErrorCode } from "@/lib/errors.ts";
+import type * as CommonSchemas from "./lib/common-schema.ts";
 
 type EValues<E extends PgEnum> = E["enumValues"][number];
+
+type ZodBrandedReturn<T extends () => z.core.$ZodBranded> = z.infer<ReturnType<T>>;
 
 declare global {
 	// schema types
@@ -53,7 +57,72 @@ declare global {
 
 	// system types
 
-	export type IdLike = number;
+	// keep in sync with src/lib/common-schema.ts.
+	export namespace id {
+		// internal
+		export type ManagedEntity = ZodBrandedReturn<typeof CommonSchemas.ManagedEntityIdSchema>;
+
+		// exposed
+		export type User = ZodBrandedReturn<typeof CommonSchemas.UserIdSchema>;
+		export type Role = ZodBrandedReturn<typeof CommonSchemas.RoleIdSchema>;
+		export type UserRole = ZodBrandedReturn<typeof CommonSchemas.UserRoleIdSchema>;
+		export type UserPasswordToken = ZodBrandedReturn<
+			typeof CommonSchemas.UserPasswordTokenIdSchema
+		>;
+		export type Permission = ZodBrandedReturn<typeof CommonSchemas.PermissionIdSchema>;
+		export type RolePermission = ZodBrandedReturn<typeof CommonSchemas.RolePermissionIdSchema>;
+		export type OrganizationType = ZodBrandedReturn<typeof CommonSchemas.OrganizationTypeIdSchema>;
+		export type Organization = ZodBrandedReturn<typeof CommonSchemas.OrganizationIdSchema>;
+		export type ManagedEntityAuthority = ZodBrandedReturn<
+			typeof CommonSchemas.ManagedEntityAuthorityIdSchema
+		>;
+		export type ManagedEntityAuthorityPermission = ZodBrandedReturn<
+			typeof CommonSchemas.ManagedEntityAuthorityPermissionIdSchema
+		>;
+		export type VenueType = ZodBrandedReturn<typeof CommonSchemas.VenueTypeIdSchema>;
+		export type Venue = ZodBrandedReturn<typeof CommonSchemas.VenueIdSchema>;
+		export type FacilityType = ZodBrandedReturn<typeof CommonSchemas.FacilityTypeIdSchema>;
+		export type Facility = ZodBrandedReturn<typeof CommonSchemas.FacilityIdSchema>;
+		export type FacilityProvider = ZodBrandedReturn<typeof CommonSchemas.FacilityProviderIdSchema>;
+		export type EventFacility = ZodBrandedReturn<typeof CommonSchemas.EventFacilityIdSchema>;
+		export type EventType = ZodBrandedReturn<typeof CommonSchemas.EventTypeIdSchema>;
+		export type EventCategory = ZodBrandedReturn<typeof CommonSchemas.EventCategoryIdSchema>;
+		export type Event = ZodBrandedReturn<typeof CommonSchemas.EventIdSchema>;
+		export type VenueAllotment = ZodBrandedReturn<typeof CommonSchemas.VenueAllotmentIdSchema>;
+		export type EventOrganizer = ZodBrandedReturn<typeof CommonSchemas.EventOrganizerIdSchema>;
+		export type EventOrganizerInvitation = ZodBrandedReturn<
+			typeof CommonSchemas.EventOrganizerInvitationIdSchema
+		>;
+		export type EventReport = ZodBrandedReturn<typeof CommonSchemas.EventReportIdSchema>;
+		export type WorkflowTemplate = ZodBrandedReturn<typeof CommonSchemas.WorkflowTemplateIdSchema>;
+		export type WorkflowTemplateStep = ZodBrandedReturn<
+			typeof CommonSchemas.WorkflowTemplateStepIdSchema
+		>;
+		export type WorkflowTemplateStepRole = ZodBrandedReturn<
+			typeof CommonSchemas.WorkflowTemplateStepRoleIdSchema
+		>;
+		export type WorkflowInstance = ZodBrandedReturn<typeof CommonSchemas.WorkflowInstanceIdSchema>;
+		export type WorkflowInstanceStep = ZodBrandedReturn<
+			typeof CommonSchemas.WorkflowInstanceStepIdSchema
+		>;
+		export type WorkflowInstanceStepRole = ZodBrandedReturn<
+			typeof CommonSchemas.WorkflowInstanceStepRoleIdSchema
+		>;
+		export type WorkflowInstanceStepTargetGroup = ZodBrandedReturn<
+			typeof CommonSchemas.WorkflowInstanceStepTargetGroupIdSchema
+		>;
+		export type WorkflowInstanceStepAssignment = ZodBrandedReturn<
+			typeof CommonSchemas.WorkflowInstanceStepAssignmentIdSchema
+		>;
+	}
+
+	type SchemaId<Name extends string> = `${Name}IdSchema` extends keyof typeof CommonSchemas
+		? ZodBrandedReturn<(typeof CommonSchemas)[`${Name}IdSchema`]>
+		: never;
+
+	type ZodExhaustiveBranches<T extends readonly string[], Key extends string> = {
+		[K in keyof T]: z.ZodObject<{ [P in Key]: z.ZodLiteral<T[K]> } & z.ZodRawShape>;
+	};
 
 	export type WorkflowInstance = {
 		id: number;

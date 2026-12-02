@@ -2,6 +2,12 @@ import { and, eq, ne } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { assert, describe, expect, test } from "vitest";
 import { db, schema } from "@/db/index.js";
+import {
+	EventCategoryIdSchema,
+	EventIdSchema,
+	EventTypeIdSchema,
+	OrganizationIdSchema,
+} from "@/lib/common-schema.js";
 import { orderWorkflowSteps } from "@/lib/helpers.js";
 import { insertEventOrganizer } from "@/modules/event/organizer/repository.js";
 import { findEventById } from "@/modules/event/repository.js";
@@ -201,9 +207,9 @@ describe("Event Integration Tests", () => {
 		test("createEventSchema validation for expectedParticipants", () => {
 			const zeroResult = createEventSchema.safeParse(
 				createTestEventBody({
-					organizationId: 1,
-					typeId: 1,
-					categoryId: 1,
+					organizationId: OrganizationIdSchema().parse(1),
+					typeId: EventTypeIdSchema().parse(1),
+					categoryId: EventCategoryIdSchema().parse(1),
 					expectedParticipants: 0,
 				}),
 			);
@@ -214,9 +220,9 @@ describe("Event Integration Tests", () => {
 
 			const negativeResult = createEventSchema.safeParse(
 				createTestEventBody({
-					organizationId: 1,
-					typeId: 1,
-					categoryId: 1,
+					organizationId: OrganizationIdSchema().parse(1),
+					typeId: EventTypeIdSchema().parse(1),
+					categoryId: EventCategoryIdSchema().parse(1),
 					expectedParticipants: -5,
 				}),
 			);
@@ -227,9 +233,9 @@ describe("Event Integration Tests", () => {
 
 			const floatResult = createEventSchema.safeParse(
 				createTestEventBody({
-					organizationId: 1,
-					typeId: 1,
-					categoryId: 1,
+					organizationId: OrganizationIdSchema().parse(1),
+					typeId: EventTypeIdSchema().parse(1),
+					categoryId: EventCategoryIdSchema().parse(1),
 					expectedParticipants: 10.5,
 				}),
 			);
@@ -240,9 +246,9 @@ describe("Event Integration Tests", () => {
 
 			const nanResult = createEventSchema.safeParse(
 				createTestEventBody({
-					organizationId: 1,
-					typeId: 1,
-					categoryId: 1,
+					organizationId: OrganizationIdSchema().parse(1),
+					typeId: EventTypeIdSchema().parse(1),
+					categoryId: EventCategoryIdSchema().parse(1),
 					expectedParticipants: Number.NaN,
 				}),
 			);
@@ -329,7 +335,7 @@ describe("Event Integration Tests", () => {
 				createEvent(
 					{ id: endUser.id, type: "end_user" },
 					createTestEventBody({
-						organizationId: 99999,
+						organizationId: OrganizationIdSchema().parse(99999),
 						title: "Invalid Org Event",
 						typeId: eventType.id,
 						categoryId: category.id,
@@ -386,7 +392,7 @@ describe("Workflow Instance Management", () => {
 				{ id: admin.id, type: "admin" },
 				{
 					...fullEvent,
-					id: 9999999,
+					id: EventIdSchema().parse(9999999),
 				},
 			),
 		).rejects.toThrow();

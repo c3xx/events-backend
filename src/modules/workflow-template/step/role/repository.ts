@@ -47,9 +47,9 @@ import { dbAction } from "@/lib/helpers.js";
 
 export const assign = dbAction(
 	async (
-		stepId: number,
+		stepId: id.WorkflowTemplateStep,
 		data: {
-			roleId: number;
+			roleId: id.Role;
 			targetGroupApprovalCriteria: WorkflowTargetGroupApprovalCriteria;
 		},
 	) => {
@@ -61,7 +61,7 @@ export const assign = dbAction(
 	},
 );
 
-export const unassign = dbAction(async (stepId: number, roleId: number) => {
+export const unassign = dbAction(async (stepId: id.WorkflowTemplateStep, roleId: id.Role) => {
 	await db
 		.update(schema.workflowTemplateStepRole)
 		.set({ deletedAt: sql`now()` })

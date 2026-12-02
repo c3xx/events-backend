@@ -2,7 +2,7 @@ import { and, eq, notInArray } from "drizzle-orm";
 import { db, schema } from "@/db/index.js";
 import { dbAction } from "@/lib/helpers.js";
 
-export const getRolePermissions = dbAction(async (rolePermissionId: number) => {
+export const getRolePermissions = dbAction(async (roleId: id.Role) => {
 	return await db
 		.select({
 			id: schema.permission.id,
@@ -14,16 +14,16 @@ export const getRolePermissions = dbAction(async (rolePermissionId: number) => {
 		.innerJoin(schema.permission, eq(schema.rolePermission.permissionId, schema.permission.id))
 		.where(
 			// note: no deletedAt
-			and(eq(schema.rolePermission.roleId, rolePermissionId), eq(schema.permission.type, "user")),
+			and(eq(schema.rolePermission.roleId, roleId), eq(schema.permission.type, "user")),
 		);
 });
 
-export const deleteAll = dbAction(async (roleId: number) => {
+export const deleteAll = dbAction(async (roleId: id.Role) => {
 	await db.delete(schema.rolePermission).where(eq(schema.rolePermission.roleId, roleId));
 });
 
 export const setRolePermissions = dbAction(
-	async (roleId: number, data: { permissionIds: number[] }) => {
+	async (roleId: id.Role, data: { permissionIds: id.Permission[] }) => {
 		const upsertCte = db.$with("upsert").as(
 			db
 				.insert(schema.rolePermission)

@@ -26,7 +26,7 @@ export const insertFacilityType = dbAction(async (data: { name: string }) => {
 	return inserted;
 });
 
-export const findFacilityTypeById = dbAction(async (facilityTypeId: number) => {
+export const findFacilityTypeById = dbAction(async (facilityTypeId: id.FacilityType) => {
 	const [facilityType] = await db
 		.select({
 			id: schema.facilityType.id,

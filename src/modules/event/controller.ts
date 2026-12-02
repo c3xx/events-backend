@@ -138,10 +138,10 @@ export const getParentableEvents: ApiRequestHandler<
 export const getVenueCandidates: ScopedApiRequestHandler<
 	EventScope,
 	{
-		id: IdLike;
+		id: number;
 		name: string;
 		type: {
-			id: IdLike;
+			id: number;
 			name: string;
 		};
 		accessLevel: VenueAccessLevel;
@@ -149,10 +149,10 @@ export const getVenueCandidates: ScopedApiRequestHandler<
 		isAvailable: boolean;
 		unavailabilityReason: string | null;
 		ownerOrganization: {
-			id: IdLike;
+			id: number;
 			name: string;
 			type: {
-				id: IdLike;
+				id: number;
 				name: string;
 			};
 			isActive: boolean;

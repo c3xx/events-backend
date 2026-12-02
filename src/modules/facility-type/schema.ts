@@ -1,5 +1,5 @@
 import z from "zod";
-import { idLike } from "@/lib/helpers.js";
+import { FacilityTypeIdSchema } from "@/lib/common-schema.js";
 
 export const createFacilityTypeSchema = z
 	.object({
@@ -13,7 +13,7 @@ export const createFacilityTypeSchema = z
 
 export const facilityTypeScopedSchema = z
 	.object({
-		id: idLike("Invalid facility type ID"),
+		id: FacilityTypeIdSchema(),
 	})
 	.strict();
 

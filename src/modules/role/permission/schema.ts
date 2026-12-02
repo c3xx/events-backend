@@ -1,11 +1,9 @@
 import z from "zod";
+import { PermissionIdSchema } from "@/lib/common-schema.js";
 
 export const setRolePermissionsSchema = z
 	.object({
-		permissionIds: z.array(
-			z.coerce.number({ error: "Invalid permission ID" }).int({ error: "Invalid permission ID" }),
-			{ error: "Invalid set of permission IDs" },
-		),
+		permissionIds: z.array(PermissionIdSchema(), { error: "Invalid set of permission IDs" }),
 	})
 	.strict();
 

@@ -4,10 +4,10 @@ import { dbAction, unreachable } from "@/lib/helpers.js";
 
 export const insertFacilityAssignment = dbAction(
 	async (
-		eventId: number,
+		eventId: id.Event,
 		data: {
-			facilityId: number;
-			venueAllotmentId?: number | null | undefined;
+			facilityId: id.Facility;
+			venueAllotmentId?: id.VenueAllotment | null | undefined;
 		},
 	) => {
 		return await db.transaction(async (tx) => {
@@ -64,7 +64,7 @@ export const insertFacilityAssignment = dbAction(
 );
 
 export const deleteFacilityAssignment = dbAction(
-	async (eventId: number, facilityAssignmentId: number) => {
+	async (eventId: id.Event, facilityAssignmentId: id.EventFacility) => {
 		const [deleted] = await db
 			.update(schema.eventFacility)
 			.set({ deletedAt: sql`now()` })

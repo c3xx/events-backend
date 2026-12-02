@@ -6,7 +6,7 @@ export async function getVenueTypes() {
 	return await repository.getVenueTypes();
 }
 
-export async function getVenueType(venueTypeId: number) {
+export async function getVenueType(venueTypeId: id.VenueType) {
 	const venueType = await repository.getVenueType(venueTypeId);
 	if (venueType == null) throw new NotFoundError("Could not find the venue type");
 	return venueType;

@@ -7,8 +7,8 @@ import { dbAction, unreachable } from "@/lib/helpers.js";
 export const createOrganization = dbAction(
 	async (data: {
 		name: string;
-		organizationTypeId: number;
-		parentOrganizationId: number | null | undefined;
+		organizationTypeId: id.OrganizationType;
+		parentOrganizationId: id.Organization | null | undefined;
 	}) => {
 		const [inserted] = await db
 			.insert(schema.organization)
@@ -39,7 +39,7 @@ export const getOrganizations = dbAction(async () => {
 	});
 });
 
-export const getOrganization = dbAction(async (organizationId: number) => {
+export const getOrganization = dbAction(async (organizationId: id.Organization) => {
 	const parentOrganization = alias(schema.organization, "parentOrganization");
 	const parentOrganizationType = alias(schema.organizationType, "parentOrganizationType");
 
@@ -108,7 +108,7 @@ export const getOrganization = dbAction(async (organizationId: number) => {
 	return organization;
 });
 
-export const findOrganizationManagedEntity = dbAction(async (organizationId: number) => {
+export const findOrganizationManagedEntity = dbAction(async (organizationId: id.Organization) => {
 	const [relatedManagedEntity] = await db
 		.select({ id: schema.managedEntity.id })
 		.from(schema.managedEntity)
@@ -124,7 +124,7 @@ export const findOrganizationManagedEntity = dbAction(async (organizationId: num
 	return relatedManagedEntity;
 });
 
-export const getOrganizationsByIds = dbAction(async (organizationIds: number[]) => {
+export const getOrganizationsByIds = dbAction(async (organizationIds: id.Organization[]) => {
 	return await db.query.organization.findMany({
 		where: and(
 			inArray(schema.organization.id, organizationIds),

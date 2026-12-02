@@ -8,7 +8,7 @@ export const getCalendarEvents = dbAction(
 	async (data: {
 		startDate: string;
 		nextDays: number;
-		venueId?: number | undefined;
+		venueId?: id.Venue | null | undefined;
 		status: ("approved" | "pending")[];
 	}) => {
 		const parentEvent = alias(schema.event, "parent_event");

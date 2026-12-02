@@ -1,4 +1,5 @@
 import z from "zod";
+import { EventTypeIdSchema, WorkflowTemplateIdSchema } from "@/lib/common-schema.js";
 import { EVENT_TYPE_COLLABORATION_POLICY, EVENT_TYPE_VENUE_POLICY } from "@/lib/constants.js";
 
 export const createEventTypeSchema = z
@@ -8,9 +9,7 @@ export const createEventTypeSchema = z
 			.trim()
 			.nonempty({ error: "Name cannot be empty" })
 			.max(256, { error: "Name cannot exceed 256 characters" }),
-		workflowTemplateId: z.coerce
-			.number({ error: "Invalid workflow template ID" })
-			.int({ error: "Invalid workflow template ID" }),
+		workflowTemplateId: WorkflowTemplateIdSchema(),
 		venuePolicy: z.enum(EVENT_TYPE_VENUE_POLICY, {
 			error: "Event type must specify it's venue policy",
 		}),
@@ -22,7 +21,7 @@ export const createEventTypeSchema = z
 
 export const eventTypeScopedSchema = z
 	.object({
-		id: z.coerce.number({ error: "Invalid event type ID" }).int({ error: "Invalid event type ID" }),
+		id: EventTypeIdSchema(),
 	})
 	.strict();
 

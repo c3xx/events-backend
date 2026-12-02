@@ -5,7 +5,7 @@ import * as repository from "./repository.js";
 import type * as schemas from "./schema.js";
 
 export async function getVenueMembers(
-	venueId: number,
+	venueId: id.Venue,
 	filters: schemas.GetVenueMembersQuerySchema,
 ) {
 	const relatedManagedEntity = await venueRepository.findVenueManagedEntity(venueId);
@@ -26,7 +26,7 @@ export async function getVenueMembers(
 	return await repository.getVenueMembers(relatedManagedEntity.id, {});
 }
 
-export async function addVenueMember(venueId: number, input: schemas.AddVenueMemberSchema) {
+export async function addVenueMember(venueId: id.Venue, input: schemas.AddVenueMemberSchema) {
 	const relatedManagedEntity = await venueRepository.findVenueManagedEntity(venueId);
 	if (relatedManagedEntity == null) throw new NotFoundError("Could not find the venue");
 
@@ -43,8 +43,8 @@ export async function addVenueMember(venueId: number, input: schemas.AddVenueMem
 }
 
 export async function assignVenueMemberRoles(
-	venueId: number,
-	userId: number,
+	venueId: id.Venue,
+	userId: id.User,
 	input: schemas.AssignVenueMemberRolesSchema,
 ) {
 	const relatedManagedEntity = await venueRepository.findVenueManagedEntity(venueId);
@@ -62,7 +62,7 @@ export async function assignVenueMemberRoles(
 	return assignedRoles;
 }
 
-export async function deleteVenueMember(venueId: number, userId: number) {
+export async function deleteVenueMember(venueId: id.Venue, userId: id.User) {
 	const relatedManagedEntity = await venueRepository.findVenueManagedEntity(venueId);
 	if (relatedManagedEntity == null) throw new NotFoundError("Could not find the venue");
 

@@ -62,7 +62,7 @@ async function syncPermissionSet<TCode extends string, O extends SimplePermissio
 	type: PermissionType;
 	definitions: FlattenedPermissionSet<TCode, O>;
 	isPermissionCode: (code: string) => code is TCode;
-	cleanupAssignments: (ids: number[]) => Promise<void>;
+	cleanupAssignments: (ids: id.Permission[]) => Promise<void>;
 }) {
 	const existingRows = await db
 		.select()
@@ -75,7 +75,7 @@ async function syncPermissionSet<TCode extends string, O extends SimplePermissio
 
 	const permissionsToInsert: TCode[] = [];
 	const permissionsToUpdate: { code: TCode; description: string }[] = [];
-	const permissionsToDelete: number[] = [];
+	const permissionsToDelete: id.Permission[] = [];
 
 	for (const rawCode of Object.keys(definitions)) {
 		if (!isPermissionCode(rawCode)) unreachable();

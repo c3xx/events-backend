@@ -18,7 +18,10 @@ export async function getPendingInvitations(user: AuthenticatedUser) {
 	});
 }
 
-export async function getPendingInvitation(user: AuthenticatedUser, invitationId: number) {
+export async function getPendingInvitation(
+	user: AuthenticatedUser,
+	invitationId: id.EventOrganizerInvitation,
+) {
 	const invitation = await repository.findPendingInvitationById(invitationId);
 	if (invitation == null) throw new NotFoundError("Invitation not found");
 
@@ -36,7 +39,7 @@ export async function getPendingInvitation(user: AuthenticatedUser, invitationId
 
 export async function respondToInvitation(
 	user: AuthenticatedUser,
-	invitationId: number,
+	invitationId: id.EventOrganizerInvitation,
 	input: schemas.RespondToInvitationSchema,
 ) {
 	const invitation = await repository.findPendingInvitationByIdSimple(invitationId);

@@ -44,7 +44,7 @@ export const getUsers = dbAction(async () => {
 });
 
 export const getUserOrganizations = dbAction(
-	async (id: number, permission?: UserPermissionCode) => {
+	async (id: id.User, permission?: UserPermissionCode) => {
 		const conditions: SQL[] = [
 			eq(schema.userRole.userId, id),
 			eq(schema.managedEntity.managedEntityType, "organization"),
@@ -68,7 +68,7 @@ export const getUserOrganizations = dbAction(
 	},
 );
 
-export const findUserById = dbAction(async (id: number) => {
+export const findUserById = dbAction(async (id: id.User) => {
 	return await db.query.user.findFirst({
 		where: and(eq(schema.user.id, id), isNull(schema.user.deletedAt)),
 	});
@@ -81,7 +81,7 @@ export const findUserByEmail = dbAction(async (email: string) => {
 });
 
 // todo: deconstruct into multiple parts when get time
-export const getFullUser = dbAction(async (userId: number) => {
+export const getFullUser = dbAction(async (userId: id.User) => {
 	const [user] = await db
 		.select({
 			id: schema.user.id,
@@ -91,9 +91,9 @@ export const getFullUser = dbAction(async (userId: number) => {
 			type: schema.user.type,
 			memberships: sql<
 				{
-					userRoleId: number;
-					roleId: number;
-					managedEntityId: number;
+					userRoleId: id.UserRole;
+					roleId: id.Role;
+					managedEntityId: id.ManagedEntity;
 				}[]
 			>`json_agg(json_build_object('userRoleId', ${schema.userRole.id}, 'roleId', ${schema.userRole.roleId}, 'managedEntityId', ${schema.userRole.managedEntityId}))`.as(
 				"memberships",
@@ -131,15 +131,28 @@ export const getFullUser = dbAction(async (userId: number) => {
 	const managedEntities = await db
 		.select({
 			id: schema.managedEntity.id,
-			scope: sql<{
-				type: ManagedEntityType;
-				id: number;
-				name: string;
-				kind: {
-					id: number;
-					name: string;
-				};
-			}>`case
+			scope: sql<
+				// todo: enforce this type separation everywhere.
+				// todo: reuse matchingScopeDetailsQuery here.
+				| {
+						type: ManagedEntityType; // todo: could separate here as well
+						id: id.Organization;
+						name: string;
+						kind: { id: id.OrganizationType; name: string };
+				  }
+				| {
+						type: ManagedEntityType;
+						id: id.Venue;
+						name: string;
+						kind: { id: id.VenueType; name: string };
+				  }
+				| {
+						type: ManagedEntityType;
+						id: id.Facility;
+						name: string;
+						kind: { id: id.FacilityType; name: string };
+				  }
+			>`case
 				when ${schema.managedEntity.managedEntityType} = 'organization'
 				then (
 					select
@@ -226,7 +239,7 @@ export const getFullUser = dbAction(async (userId: number) => {
 	};
 });
 
-export const updateUser = dbAction(async (id: number, data: { fullName?: string }) => {
+export const updateUser = dbAction(async (id: id.User, data: { fullName?: string }) => {
 	const [updated] = await db
 		.update(schema.user)
 		.set(data)

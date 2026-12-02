@@ -1,10 +1,10 @@
 import z from "zod";
-import { idLike } from "@/lib/helpers.js";
+import { VenueAllotmentIdSchema, VenueIdSchema } from "@/lib/common-schema.js";
 import { eventScopedSchema } from "@/modules/event/schema.js";
 
 export const createVenueAllotmentSchema = z
 	.object({
-		venueId: z.coerce.number({ error: "Invalid venue ID" }).int({ error: "Invalid venue ID" }),
+		venueId: VenueIdSchema(),
 		startsAt: z.iso.datetime({ offset: true }),
 		endsAt: z.iso.datetime({ offset: true }),
 	})
@@ -15,7 +15,7 @@ export const createVenueAllotmentSchema = z
 
 export const allotmentScopedSchema = eventScopedSchema
 	.extend({
-		allotmentId: idLike("Invalid allotment ID"),
+		allotmentId: VenueAllotmentIdSchema(),
 	})
 	.strict();
 

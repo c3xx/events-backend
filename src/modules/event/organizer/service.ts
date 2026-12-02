@@ -88,7 +88,7 @@ export async function addEventOrganizer(
 
 export async function removeEventOrganizer(
 	event: EventScope["event"],
-	organizerId: number,
+	organizerId: id.EventOrganizer,
 	user: AuthenticatedUser,
 ) {
 	const existingOrganizer = event.organizers.find((organizer) => organizer.id === organizerId);

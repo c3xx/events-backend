@@ -4,10 +4,10 @@ import { dbAction, unreachable } from "@/lib/helpers.js";
 
 export const addFacilityProvider = dbAction(
 	async (
-		facilityId: number,
+		facilityId: id.Facility,
 		data: {
 			providerEntityType: FacilityProviderEntityType;
-			providerEntityId: number;
+			providerEntityId: id.Organization | id.Venue;
 		},
 	) => {
 		const [provider] = await db
@@ -27,9 +27,9 @@ export const addFacilityProvider = dbAction(
 
 export const removeFacilityProvider = dbAction(
 	async (
-		facilityId: number,
+		facilityId: id.Facility,
 		data: {
-			providerId: number;
+			providerId: id.FacilityProvider;
 			markAsUnavailable: boolean;
 		},
 	) => {

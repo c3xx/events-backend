@@ -24,7 +24,7 @@ export const createOrganizationType = dbAction(async (data: { name: string }) =>
 	return inserted;
 });
 
-export const getOrganizationType = dbAction(async (organizationTypeId: number) => {
+export const getOrganizationType = dbAction(async (organizationTypeId: id.OrganizationType) => {
 	return await db.query.organizationType.findFirst({
 		where: and(
 			eq(schema.organizationType.id, organizationTypeId),

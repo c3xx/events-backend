@@ -1,17 +1,17 @@
 import z from "zod";
-import { idLike } from "@/lib/helpers.js";
+import { EventOrganizerIdSchema, OrganizationIdSchema, RoleIdSchema } from "@/lib/common-schema.js";
 import { eventScopedSchema } from "@/modules/event/schema.js";
 
 export const organizerScopedSchema = eventScopedSchema
 	.extend({
-		organizerId: idLike("Invalid organizer ID"),
+		organizerId: EventOrganizerIdSchema(),
 	})
 	.strict();
 
 export const addEventOrganizerSchema = z
 	.object({
-		roleId: idLike("Invalid role ID"),
-		organizationId: idLike("Invalid organization ID"),
+		roleId: RoleIdSchema(),
+		organizationId: OrganizationIdSchema(),
 		intendedRole: z.enum(["co_host", "resource_provider"], {
 			error: "Type must be either co_host or resource_provider",
 		}),

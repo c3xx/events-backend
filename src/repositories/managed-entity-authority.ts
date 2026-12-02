@@ -6,11 +6,25 @@ import { InternalError } from "@/lib/errors.js";
 import { dbAction } from "@/lib/helpers.js";
 
 type ScopeDetails<T extends ManagedEntityType> = {
-	type: T; // = ManagedEntityType
-	id: IdLike;
-	name: string;
-	kind: { id: IdLike; name: string };
-};
+	organization: {
+		type: "organization"; // todo: find a better way than just plain literal
+		id: id.Organization;
+		name: string;
+		kind: { id: id.OrganizationType; name: string };
+	};
+	venue: {
+		type: "venue";
+		id: id.Venue;
+		name: string;
+		kind: { id: id.VenueType; name: string };
+	};
+	facility: {
+		type: "facility";
+		id: id.Facility;
+		name: string;
+		kind: { id: id.FacilityType; name: string };
+	};
+}[T];
 
 // todo: reuse this globally
 function matchingScopeDetailsQuery<T extends ManagedEntityType>(
@@ -99,7 +113,7 @@ export const findAllAuthorityHolders = dbAction(
 	async (
 		data: {
 			subjectType: ManagedEntityType;
-			subjectRefId: number;
+			subjectRefId: id.Organization | id.Venue | id.Facility;
 		},
 		filters?: {
 			// if undefined, then not considered in filters. if empty, matches
@@ -109,7 +123,7 @@ export const findAllAuthorityHolders = dbAction(
 				// if undefined, every holder of the type matches. if empty, this entry
 				// matches nothing (other entries in holderScopes still apply). otherwise
 				// only holders with these ref-ids match.
-				refIds?: IdLike[];
+				refIds?: (id.Organization | id.Venue | id.Facility)[];
 			}[];
 			// if undefined, returns every holder without considering their
 			// permissions. if defined, only the holders with ALL the required
@@ -177,15 +191,16 @@ export const findAllAuthorityHolders = dbAction(
 
 export const hasAuthorityHolder = dbAction(
 	async (
-		data: {
-			subjectType: ManagedEntityType;
-			subjectRefId: number;
-		},
+		data:
+			| { subjectType: "organization"; subjectRefId: id.Organization }
+			| { subjectType: "venue"; subjectRefId: id.Venue }
+			| { subjectType: "facility"; subjectRefId: id.Facility },
 		filters?: {
-			holderScopes?: {
-				type: ManagedEntityType;
-				refIds?: IdLike[];
-			}[];
+			holderScopes?: (
+				| { type: "organization"; refIds?: id.Organization[] }
+				| { type: "venue"; refIds?: id.Venue[] }
+				| { type: "facility"; refIds?: id.Facility[] }
+			)[];
 			withPermissions?: AuthorityPermissionCode[];
 		},
 	) => {
@@ -244,7 +259,7 @@ export const hasAuthorityHolder = dbAction(
 );
 
 export const insertAuthorityRelation = dbAction(
-	async (data: { subjectId: IdLike; holderId: IdLike }) => {
+	async (data: { subjectId: id.ManagedEntity; holderId: id.ManagedEntity }) => {
 		return await db
 			.insert(schema.managedEntityAuthority)
 			.values({
@@ -256,7 +271,15 @@ export const insertAuthorityRelation = dbAction(
 );
 
 export const findAuthorityRelation = dbAction(
-	async (data: { subjectType: ManagedEntityType; subjectRefId: IdLike; authorityId: IdLike }) => {
+	async (
+		data: {
+			authorityId: id.ManagedEntityAuthority;
+		} & (
+			| { subjectType: "organization"; subjectRefId: id.Organization }
+			| { subjectType: "venue"; subjectRefId: id.Venue }
+			| { subjectType: "facility"; subjectRefId: id.Facility }
+		),
+	) => {
 		const [authority] = await db
 			.select({
 				id: schema.managedEntityAuthority.id,
@@ -314,7 +337,7 @@ export const findAuthorityRelation = dbAction(
 );
 
 export const removeAuthorityRelation = dbAction(
-	async (data: { subjectId: IdLike; authorityId: IdLike }) => {
+	async (data: { subjectId: id.ManagedEntity; authorityId: id.ManagedEntityAuthority }) => {
 		await db.transaction(async (tx) => {
 			await tx
 				.delete(schema.managedEntityAuthorityPermission)
@@ -339,7 +362,10 @@ export const removeAuthorityRelation = dbAction(
 );
 
 export const assignPermissionToAuthority = dbAction(
-	async (data: { authorityId: IdLike; permissionCode: AuthorityPermissionCode }) => {
+	async (data: {
+		authorityId: id.ManagedEntityAuthority;
+		permissionCode: AuthorityPermissionCode;
+	}) => {
 		const [permission] = await db
 			.select({ id: schema.permission.id })
 			.from(schema.permission)
@@ -369,7 +395,10 @@ export const assignPermissionToAuthority = dbAction(
 );
 
 export const revokePermissionToAuthority = dbAction(
-	async (data: { authorityId: IdLike; permissionCode: AuthorityPermissionCode }) => {
+	async (data: {
+		authorityId: id.ManagedEntityAuthority;
+		permissionCode: AuthorityPermissionCode;
+	}) => {
 		const deleted = await db
 			.delete(schema.managedEntityAuthorityPermission)
 			.where(

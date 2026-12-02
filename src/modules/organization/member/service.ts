@@ -46,7 +46,7 @@ export async function addOrganizationMember(
 
 export async function assignOrganizationMemberRoles(
 	organization: OrganizationScope["organization"],
-	userId: number,
+	userId: id.User,
 	input: schemas.AssignOrganizationMemberRolesSchema,
 ) {
 	const user = await userRepository.findUserById(userId);
@@ -63,7 +63,7 @@ export async function assignOrganizationMemberRoles(
 
 export async function deleteOrganizationMember(
 	organization: OrganizationScope["organization"],
-	userId: number,
+	userId: id.User,
 ) {
 	const user = await userRepository.findUserById(userId);
 	if (user == null) throw new NotFoundError(`Could not find the user with ID ${userId}`);

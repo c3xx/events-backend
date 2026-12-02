@@ -67,7 +67,7 @@ export async function createVenueAllotment(
 export async function deleteVenueAllotment(
 	user: AuthenticatedUser,
 	event: EventScope["event"],
-	allotmentId: number,
+	allotmentId: id.VenueAllotment,
 ) {
 	const hostOrganizers = event.organizers.filter((organizer) => organizer.role === "host");
 	if (hostOrganizers.length !== 1 || hostOrganizers[0] == null) unreachable();

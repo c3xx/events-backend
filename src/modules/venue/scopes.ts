@@ -1,44 +1,45 @@
+import { ManagedEntityAuthorityIdSchema, VenueIdSchema } from "@/lib/common-schema.js";
 import { NotFoundError } from "@/lib/errors.js";
-import { idLike, scopedParamHandler } from "@/lib/helpers.js";
+import { scopedParamHandler } from "@/lib/helpers.js";
 import * as authorityRepository from "@/repositories/managed-entity-authority.js";
 import * as repository from "./repository.js";
 
 export type VenueScope = {
 	venue: {
-		id: number;
+		id: id.Venue;
 		name: string;
 		type: {
-			id: number;
+			id: id.VenueType;
 			name: string;
 		};
-		venueTypeId: number;
+		venueTypeId: id.VenueType;
 		maxCapacity: number;
-		accessLevel: "public" | "private";
+		accessLevel: VenueAccessLevel;
 		isAvailable: boolean;
 		unavailabilityReason: string | null;
 		isActive: boolean;
 		createdAt: string;
 		organization: {
-			id: number;
+			id: id.Organization;
 			name: string;
 		} | null;
 		facilities: {
-			id: number;
+			id: id.Facility;
 			name: string;
 			type: {
-				id: number;
+				id: id.FacilityType;
 				name: string;
 			};
 			isAvailable: boolean;
 		}[];
 		managedEntity: {
-			id: number;
+			id: id.ManagedEntity;
 		};
 	};
 };
 
-export const venueIdParamHandler = scopedParamHandler<VenueScope, IdLike>(
-	idLike("Invalid venue ID"),
+export const venueIdParamHandler = scopedParamHandler<VenueScope, id.Venue>(
+	VenueIdSchema(),
 	async (_req, res, _next, venueId) => {
 		const venue = await repository.findVenueById(venueId);
 		if (venue == null) throw new NotFoundError("Could not find the venue");
@@ -48,12 +49,16 @@ export const venueIdParamHandler = scopedParamHandler<VenueScope, IdLike>(
 
 export type VenueAuthorityHolderScope = VenueScope & {
 	authorityHolder: {
-		id: IdLike;
+		id: id.ManagedEntityAuthority;
 		scope: {
+			// todo: separate scope.
 			type: ManagedEntityType;
-			id: IdLike;
+			id: id.Organization | id.Venue | id.Facility;
 			name: string;
-			kind: { id: IdLike; name: string };
+			kind: {
+				id: id.OrganizationType | id.VenueType | id.FacilityType;
+				name: string;
+			};
 		};
 		permissions: {
 			code: AuthorityPermissionCode;
@@ -62,15 +67,15 @@ export type VenueAuthorityHolderScope = VenueScope & {
 	};
 };
 
-export const authorityIdParamHandler = scopedParamHandler<VenueAuthorityHolderScope, IdLike>(
-	idLike("Invalid authority ID"),
-	async (_req, res, _next, authorityId) => {
-		const authorityHolder = await authorityRepository.findAuthorityRelation({
-			subjectType: "venue",
-			subjectRefId: res.locals.venue.id,
-			authorityId: authorityId,
-		});
-		if (authorityHolder == null) throw new NotFoundError("Could not find the authority holder");
-		res.locals.authorityHolder = authorityHolder;
-	},
-);
+export const authorityIdParamHandler = scopedParamHandler<
+	VenueAuthorityHolderScope,
+	id.ManagedEntityAuthority
+>(ManagedEntityAuthorityIdSchema(), async (_req, res, _next, authorityId) => {
+	const authorityHolder = await authorityRepository.findAuthorityRelation({
+		subjectType: "venue",
+		subjectRefId: res.locals.venue.id,
+		authorityId: authorityId,
+	});
+	if (authorityHolder == null) throw new NotFoundError("Could not find the authority holder");
+	res.locals.authorityHolder = authorityHolder;
+});

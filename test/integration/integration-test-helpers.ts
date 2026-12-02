@@ -39,8 +39,8 @@ export async function createTestOrganizationType(
 
 export async function createTestOrganization(data: {
 	name?: string;
-	organizationTypeId: number;
-	parentOrganizationId?: number;
+	organizationTypeId: id.OrganizationType;
+	parentOrganizationId?: id.Organization;
 }) {
 	const [org] = await db
 		.insert(schema.organization)
@@ -56,7 +56,7 @@ export async function createTestOrganization(data: {
 
 export async function getManagedEntity(data: {
 	managedEntityType: ManagedEntityType;
-	refId: number;
+	refId: id.Organization | id.Venue | id.Facility;
 }) {
 	const entity = await db.query.managedEntity.findFirst({
 		where: and(
@@ -67,7 +67,7 @@ export async function getManagedEntity(data: {
 	return entity;
 }
 
-export async function getManagedEntityForOrganization(organizationId: number) {
+export async function getManagedEntityForOrganization(organizationId: id.Organization) {
 	let managedentity = await db.query.managedEntity.findFirst({
 		where: and(
 			eq(schema.managedEntity.managedEntityType, "organization"),
@@ -89,7 +89,10 @@ export async function getManagedEntityForOrganization(organizationId: number) {
 	return managedentity;
 }
 
-export async function createTestEventType(data: { name?: string; workflowTemplateId: number }) {
+export async function createTestEventType(data: {
+	name?: string;
+	workflowTemplateId: id.WorkflowTemplate;
+}) {
 	const [eventType] = await db
 		.insert(schema.eventType)
 		.values({
@@ -133,9 +136,9 @@ export async function createTestWorkflowTemplate(
 }
 
 export async function createTestWorkflowStep(data: {
-	templateId: number;
+	templateId: id.WorkflowTemplate;
 	name?: string;
-	nextStepId?: number;
+	nextStepId?: id.WorkflowTemplateStep;
 }) {
 	const [step] = await db
 		.insert(schema.workflowTemplateStep)
@@ -152,7 +155,7 @@ export async function createTestWorkflowStep(data: {
 export async function createTestRole(data: {
 	name?: string;
 	managedEntityType: ManagedEntityType;
-	typeRefId: number;
+	typeRefId: id.OrganizationType | id.VenueType | id.FacilityType;
 }) {
 	const [newRole] = await db
 		.insert(schema.role)
@@ -168,7 +171,7 @@ export async function createTestRole(data: {
 
 export async function createTestManagedEntity(data: {
 	managedEntityType: ManagedEntityType;
-	refId: number;
+	refId: id.Organization | id.Venue | id.Facility;
 }) {
 	const [entity] = await db
 		.insert(schema.managedEntity)
@@ -182,9 +185,9 @@ export async function createTestManagedEntity(data: {
 }
 
 export async function createTestUserRole(data: {
-	userId: number;
-	roleId: number;
-	managedEntityId: number;
+	userId: id.User;
+	roleId: id.Role;
+	managedEntityId: id.ManagedEntity;
 }) {
 	const [userRole] = await db
 		.insert(schema.userRole)
@@ -198,7 +201,7 @@ export async function createTestUserRole(data: {
 	return userRole;
 }
 
-export async function grantPermissionToRole(roleId: number, permissionCode: UserPermissionCode) {
+export async function grantPermissionToRole(roleId: id.Role, permissionCode: UserPermissionCode) {
 	let [perm] = await db
 		.select()
 		.from(schema.permission)
@@ -227,8 +230,8 @@ export async function grantPermissionToRole(roleId: number, permissionCode: User
 }
 
 export async function createTestWorkflowStepRole(data: {
-	stepId: number;
-	roleId: number;
+	stepId: id.WorkflowTemplateStep;
+	roleId: id.Role;
 	targetGroupApprovalCriteria?: (typeof schema.workflowTargetGroupApprovalCriteriaEnum.enumValues)[number];
 }) {
 	const [stepRole] = await db
@@ -243,7 +246,10 @@ export async function createTestWorkflowStepRole(data: {
 	return stepRole;
 }
 
-export async function allowParentType(childTypeId: number, parentTypeId: number) {
+export async function allowParentType(
+	childTypeId: id.OrganizationType,
+	parentTypeId: id.OrganizationType,
+) {
 	await db
 		.insert(schema.organizationTypeAllowedParent)
 		.values({
@@ -368,9 +374,9 @@ export async function createOrganizerTestSetup() {
 }
 
 export function createTestEventBody(overrides: {
-	organizationId: number;
-	typeId: number;
-	categoryId: number;
+	organizationId: id.Organization;
+	typeId: id.EventType;
+	categoryId: id.EventCategory;
 	title?: string;
 	// biome-ignore lint/suspicious/noExplicitAny: testing purpose
 	expectedParticipants?: any;
@@ -647,7 +653,7 @@ export async function createApprovalWorkflowSetup() {
 		},
 	};
 }
-export async function getWorkflowForEvent(eventId: number) {
+export async function getWorkflowForEvent(eventId: id.Event) {
 	const instance = await db.query.workflowInstance.findFirst({
 		where: eq(schema.workflowInstance.eventId, eventId),
 		with: {
@@ -723,7 +729,7 @@ export async function getWorkflowAssignmentForUser(userId: number, eventId: numb
 
 	return assignment;
 }
-export async function approveCurrentAssignment(approver: AuthenticatedUser, eventId: number) {
+export async function approveCurrentAssignment(approver: AuthenticatedUser, eventId: id.Event) {
 	const assignment = await getWorkflowAssignmentForUser(approver.id, eventId);
 
 	await respondToAssignments(approver, eventId, {
@@ -733,7 +739,10 @@ export async function approveCurrentAssignment(approver: AuthenticatedUser, even
 
 	return assignment;
 }
-export async function setupRecipientUser(organizationId: number, organizationTypeId: number) {
+export async function setupRecipientUser(
+	organizationId: id.Organization,
+	organizationTypeId: id.OrganizationType,
+) {
 	const user = await createTestUser({ type: "end_user" });
 	const role = await createTestRole({
 		managedEntityType: "organization",
@@ -769,7 +778,7 @@ export async function createTestVenueType(data?: Partial<typeof schema.venueType
 }
 
 export async function createTestVenue(data: {
-	venueTypeId: number;
+	venueTypeId: id.VenueType;
 	name?: string;
 	accessLevel?: "public" | "private";
 	isAvailable?: boolean;
@@ -919,9 +928,9 @@ export async function createTestPermission(data?: {
 }
 
 export async function assignUserRole(data: {
-	userId: number;
-	roleId: number;
-	managedEntityId: number;
+	userId: id.User;
+	roleId: id.Role;
+	managedEntityId: id.ManagedEntity;
 	isActive?: boolean;
 }) {
 	const [ur] = await db
@@ -937,7 +946,7 @@ export async function assignUserRole(data: {
 	return ur;
 }
 
-export async function assignRolePermission(data: { roleId: number; permissionId: number }) {
+export async function assignRolePermission(data: { roleId: id.Role; permissionId: id.Permission }) {
 	const [rp] = await db
 		.insert(schema.rolePermission)
 		.values({

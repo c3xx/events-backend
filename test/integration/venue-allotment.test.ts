@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { assert, describe, expect, test } from "vitest";
 import { db, schema } from "@/db/index.js";
+import { VenueIdSchema } from "@/lib/common-schema.js";
 import { findEventById } from "@/modules/event/repository.js";
 import { createEvent, getEvent, submitEvent } from "@/modules/event/service.js";
 import {
@@ -317,7 +318,7 @@ describe("Venue Allotment Tests", () => {
 			const { admin, event } = await createOrganizerTestSetup();
 			await expect(
 				createVenueAllotment({ id: admin.id, type: "admin" }, event, {
-					venueId: 9999999,
+					venueId: VenueIdSchema().parse(9999999),
 					startsAt: new Date(Date.now() + 86400000).toISOString(),
 					endsAt: new Date(Date.now() + 90000000).toISOString(),
 				}),

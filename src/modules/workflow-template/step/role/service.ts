@@ -25,6 +25,9 @@ export async function assignRoleToWorkflowTemplateStep(
 	});
 }
 
-export async function unassignRoleFromWorkflowTemplateStep(stepId: number, roleId: number) {
+export async function unassignRoleFromWorkflowTemplateStep(
+	stepId: id.WorkflowTemplateStep,
+	roleId: id.Role,
+) {
 	await repository.unassign(stepId, roleId);
 }

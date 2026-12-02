@@ -12,7 +12,7 @@ export async function createOrganizationType(input: schemas.CreateOrganizationTy
 	});
 }
 
-export async function getOrganizationType(organizationTypeId: number) {
+export async function getOrganizationType(organizationTypeId: id.OrganizationType) {
 	const organizationType = await repository.getOrganizationType(organizationTypeId);
 	if (organizationType == null) throw new NotFoundError("Could not find the organization type");
 	return organizationType;
