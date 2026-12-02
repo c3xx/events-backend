@@ -2,16 +2,19 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db/index.js";
 import { dbAction } from "@/lib/helpers.js";
 
-export const getPermissions = dbAction(async () => {
-	return await db
-		.select({
-			id: schema.permission.id,
-			type: schema.permission.type,
-			code: schema.permission.code,
-			description: schema.permission.description,
-		})
-		.from(schema.permission);
-});
+export const getPermissions = dbAction(
+	async (filters: { type?: PermissionType | null | undefined }) => {
+		return await db
+			.select({
+				id: schema.permission.id,
+				type: schema.permission.type,
+				code: schema.permission.code,
+				description: schema.permission.description,
+			})
+			.from(schema.permission)
+			.where(filters.type != null ? eq(schema.permission.type, filters.type) : undefined);
+	},
+);
 
 export const hasPermissionInManagedEntity = dbAction(
 	async (
