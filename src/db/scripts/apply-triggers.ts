@@ -62,3 +62,5 @@ console.log(
 	util.styleText("green", "Done applying triggers"),
 	util.styleText("dim", `(${commandsCount} commands)`),
 );
+
+await db.$client.end();

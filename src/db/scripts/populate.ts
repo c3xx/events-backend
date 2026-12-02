@@ -207,3 +207,5 @@ await db.transaction(async (tx) => {
 		},
 	});
 });
+
+await db.$client.end();
