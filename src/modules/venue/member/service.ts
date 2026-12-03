@@ -1,6 +1,5 @@
 import { NotFoundError } from "@/lib/errors.js";
 import * as userRepository from "@/modules/user/repository.js";
-import * as venueRepository from "@/modules/venue/repository.js";
 import type { VenueScope } from "../scopes.js";
 import * as repository from "./repository.js";
 import type * as schemas from "./schema.js";
