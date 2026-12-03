@@ -36,7 +36,7 @@ export const removeFacilityProvider = dbAction(
 		await db.transaction(async (tx) => {
 			await tx
 				.update(schema.facilityProvider)
-				.set({ deletedAt: sql`now` })
+				.set({ deletedAt: sql`now()` })
 				.where(
 					and(
 						eq(schema.facilityProvider.id, data.providerId),
