@@ -31,6 +31,46 @@ export async function assignPermissionToAuthorityHolder(
 	});
 }
 
+export async function setAuthorityHolderPermissions(
+	authorityHolder: VenueAuthorityHolderScope["authorityHolder"],
+	input: schemas.SetPermissionsInputSchema,
+) {
+	if (input.permissionCodes.length === 0) {
+		if (authorityHolder.permissions.length !== 0) {
+			await authorityRepository.revokeAllPermissionsFromAuthority({
+				authorityId: authorityHolder.id,
+			});
+			return; // clear all
+		} else {
+			return; // nothing to apply.
+		}
+	}
+
+	for (const permissionCode of input.permissionCodes) {
+		if (!isAuthorityPermission(permissionCode))
+			throw new BadRequestError(`Invalid permission code: '${permissionCode}'`);
+		if (!isScopedAuthorityPermission(permissionCode, "organization", "venue"))
+			throw new BadRequestError(
+				`The permission '${permissionCode}' can only be assigned to an organization`,
+			);
+	}
+
+	const current = new Set(authorityHolder.permissions.map((permission) => permission.code));
+	const proposed = new Set(input.permissionCodes);
+
+	const toAdd = Array.from(proposed.difference(current));
+	const toDelete = Array.from(current.difference(proposed));
+
+	if (toAdd.length === 0 && toDelete.length === 0) {
+		return; // already the same set
+	}
+
+	await authorityRepository.setAuthorityPermissions({
+		authorityId: authorityHolder.id,
+		permissionCodes: { toAdd: toAdd, toDelete: toDelete },
+	});
+}
+
 export async function revokePermissionFromAuthorityHolder(
 	authorityHolder: VenueAuthorityHolderScope["authorityHolder"],
 	input: schemas.PermissionCodeInputSchema,

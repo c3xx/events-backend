@@ -22,13 +22,15 @@ export const getAllAuthorityHolders: ScopedApiRequestHandler<
 	return ok(res, result);
 };
 
-export const createAuthorityHolder: ScopedApiRequestHandler<VenueScope, true> = async (
-	req,
-	res,
-) => {
+export const createAuthorityHolder: ScopedApiRequestHandler<
+	VenueScope,
+	{
+		id: id.ManagedEntityAuthority;
+	}
+> = async (req, res) => {
 	const body = schemas.createAuthorityHolderSchema.parse(req.body);
-	await service.createAuthorityHolder(res.locals.venue, body);
-	return ok(res, true);
+	const result = await service.createAuthorityHolder(res.locals.venue, body);
+	return ok(res, result);
 };
 
 export const getAuthorityHolder: ScopedApiRequestHandler<

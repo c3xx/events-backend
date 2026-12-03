@@ -20,6 +20,15 @@ export const assignPermissionToAuthorityHolder: ScopedApiRequestHandler<
 	return ok(res, true);
 };
 
+export const setAuthorityHolderPermissions: ScopedApiRequestHandler<
+	VenueAuthorityHolderScope,
+	true
+> = async (req, res) => {
+	const body = schemas.setPermissionsInputSchema.parse(req.body);
+	await service.setAuthorityHolderPermissions(res.locals.authorityHolder, body);
+	return ok(res, true);
+};
+
 export const revokePermissionFromAuthorityHolder: ScopedApiRequestHandler<
 	VenueAuthorityHolderScope,
 	true
