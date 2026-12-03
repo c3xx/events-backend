@@ -1,12 +1,9 @@
 import z from "zod";
-import { RoleIdSchema, UserIdSchema, VenueIdSchema } from "@/lib/common-schema.js";
+import { RoleIdSchema, UserIdSchema } from "@/lib/common-schema.js";
 
-export const venueMemberScopedSchema = z
-	.object({
-		id: VenueIdSchema(),
-		userId: UserIdSchema(),
-	})
-	.strict();
+export const venueMemberScopedSchema = z.object({
+	userId: UserIdSchema(),
+});
 
 export const getVenueMembersQuerySchema = z.object({
 	email: z.string().optional(),
