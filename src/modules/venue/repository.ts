@@ -134,7 +134,7 @@ export const findVenueById = dbAction(async (venueId: id.Venue) => {
 			),
 		)
 		.where(and(eq(schema.venue.id, venueId), isNull(schema.venue.deletedAt)))
-		.groupBy(schema.venue.id, schema.venueType.id, schema.organization.id)
+		.groupBy(schema.venue.id, schema.venueType.id, schema.organization.id, schema.managedEntity.id)
 		.limit(1);
 
 	return venue;
