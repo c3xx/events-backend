@@ -3,7 +3,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { jsonAgg, jsonBuildObject, makeAliases } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
 import { InternalError } from "@/lib/errors.js";
-import { dbAction } from "@/lib/helpers.js";
+import { dbAction, unreachable } from "@/lib/helpers.js";
 
 type ScopeDetails<T extends ManagedEntityType> = {
 	organization: {
@@ -260,13 +260,15 @@ export const hasAuthorityHolder = dbAction(
 
 export const insertAuthorityRelation = dbAction(
 	async (data: { subjectId: id.ManagedEntity; holderId: id.ManagedEntity }) => {
-		return await db
+		const [inserted] = await db
 			.insert(schema.managedEntityAuthority)
 			.values({
 				subjectId: data.subjectId,
 				holderId: data.holderId,
 			})
 			.returning({ id: schema.managedEntityAuthority.id });
+		if (inserted == null) unreachable();
+		return inserted;
 	},
 );
 
