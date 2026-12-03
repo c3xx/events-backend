@@ -14,11 +14,25 @@ export const createOrganization: ApiRequestHandler<{
 
 export const getOrganizations: ApiRequestHandler<
 	{
-		organizationTypeId: number;
 		id: number;
 		name: string;
-		parentOrganizationId: number | null;
+		type: {
+			id: number;
+			name: string;
+		};
+		parentOrganization: {
+			id: number;
+			name: string;
+			type: {
+				id: number;
+				name: string;
+			};
+		} | null;
+		createdAt: string;
 		isActive: boolean;
+		// todo: remove these
+		organizationTypeId: number;
+		parentOrganizationId: number | null;
 	}[]
 > = async (_req, res) => {
 	const result = await service.getOrganizations();

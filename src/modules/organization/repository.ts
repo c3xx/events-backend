@@ -1,6 +1,5 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
-import { jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
+import { jsonBuildObject, jsonBuildObjectNullable, makeAliases } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
 
@@ -25,24 +24,65 @@ export const createOrganization = dbAction(
 	},
 );
 
+const aliases = makeAliases({
+	parentOrganization: schema.organization,
+	parentOrganizationType: schema.organizationType,
+});
+
 export const getOrganizations = dbAction(async () => {
-	return await db.query.organization.findMany({
-		where: isNull(schema.organization.deletedAt),
-		columns: {
-			id: true,
-			name: true,
-			organizationTypeId: true,
-			parentOrganizationId: true,
-			isActive: true,
-			createdAt: true,
-		},
-	});
+	return await db
+		.select({
+			id: schema.organization.id,
+			name: schema.organization.name,
+			type: jsonBuildObject({
+				id: schema.organizationType.id,
+				name: schema.organizationType.name,
+			}),
+			parentOrganization: jsonBuildObjectNullable(
+				{
+					id: aliases.parentOrganization.id,
+					name: aliases.parentOrganization.name,
+					type: jsonBuildObject({
+						id: aliases.parentOrganizationType.id,
+						name: aliases.parentOrganizationType.name,
+					}),
+				},
+				aliases.parentOrganization.id,
+			),
+
+			isActive: schema.organization.isActive,
+			createdAt: schema.organization.createdAt,
+
+			// deprecated:
+			parentOrganizationId: schema.organization.parentOrganizationId,
+			organizationTypeId: schema.organization.organizationTypeId,
+		})
+		.from(schema.organization)
+		.innerJoin(
+			schema.organizationType,
+			and(
+				eq(schema.organizationType.id, schema.organization.organizationTypeId),
+				isNull(schema.organizationType.deletedAt),
+			),
+		)
+		.leftJoin(
+			aliases.parentOrganization,
+			and(
+				eq(aliases.parentOrganization.id, schema.organization.parentOrganizationId),
+				isNull(aliases.parentOrganization.deletedAt),
+			),
+		)
+		.leftJoin(
+			aliases.parentOrganizationType,
+			and(
+				eq(aliases.parentOrganizationType.id, aliases.parentOrganization.organizationTypeId),
+				isNull(aliases.parentOrganizationType.deletedAt),
+			),
+		)
+		.where(isNull(schema.organization.deletedAt));
 });
 
 export const getOrganization = dbAction(async (organizationId: id.Organization) => {
-	const parentOrganization = alias(schema.organization, "parentOrganization");
-	const parentOrganizationType = alias(schema.organizationType, "parentOrganizationType");
-
 	const [organization] = await db
 		.select({
 			id: schema.organization.id,
@@ -53,14 +93,14 @@ export const getOrganization = dbAction(async (organizationId: id.Organization) 
 			}),
 			parentOrganization: jsonBuildObjectNullable(
 				{
-					id: parentOrganization.id,
-					name: parentOrganization.name,
+					id: aliases.parentOrganization.id,
+					name: aliases.parentOrganization.name,
 					type: jsonBuildObject({
-						id: parentOrganizationType.id,
-						name: parentOrganizationType.name,
+						id: aliases.parentOrganizationType.id,
+						name: aliases.parentOrganizationType.name,
 					}),
 				},
-				parentOrganization.id,
+				aliases.parentOrganization.id,
 			),
 			managedEntity: jsonBuildObject({
 				id: schema.managedEntity.id,
@@ -90,17 +130,17 @@ export const getOrganization = dbAction(async (organizationId: id.Organization) 
 			),
 		)
 		.leftJoin(
-			parentOrganization,
+			aliases.parentOrganization,
 			and(
-				eq(parentOrganization.id, schema.organization.parentOrganizationId),
-				isNull(parentOrganization.deletedAt),
+				eq(aliases.parentOrganization.id, schema.organization.parentOrganizationId),
+				isNull(aliases.parentOrganization.deletedAt),
 			),
 		)
 		.leftJoin(
-			parentOrganizationType,
+			aliases.parentOrganizationType,
 			and(
-				eq(parentOrganizationType.id, parentOrganization.organizationTypeId),
-				isNull(parentOrganizationType.deletedAt),
+				eq(aliases.parentOrganizationType.id, aliases.parentOrganization.organizationTypeId),
+				isNull(aliases.parentOrganizationType.deletedAt),
 			),
 		)
 		.where(and(eq(schema.organization.id, organizationId), isNull(schema.organization.deletedAt)));
