@@ -141,8 +141,8 @@ export const AUTHORITY_PERMISSIONS = {
 	},
 	venue: {
 		request: {
-			subject: "organization",
-			holder: "venue",
+			subject: "venue",
+			holder: "organization",
 			description: "Request the venue which is subjected to the authority of the organization",
 		},
 	},
