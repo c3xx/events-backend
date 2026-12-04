@@ -42,19 +42,23 @@ export const getCalendarEvents = dbAction(
 					name: schema.eventCategory.name,
 				}),
 				venueAllotments: jsonAgg(
-					jsonBuildObject({
-						id: schema.venueAllotment.id,
-						venue: jsonBuildObject({
-							id: schema.venue.id,
-							name: schema.venue.name,
-							type: jsonBuildObject({
-								id: schema.venueType.id,
-								name: schema.venueType.name,
+					jsonBuildObjectNullable(
+						{
+							id: schema.venueAllotment.id,
+							venue: jsonBuildObject({
+								id: schema.venue.id,
+								name: schema.venue.name,
+								type: jsonBuildObject({
+									id: schema.venueType.id,
+									name: schema.venueType.name,
+								}),
 							}),
-						}),
-						startsAt: schema.venueAllotment.startsAt,
-						endsAt: schema.venueAllotment.endsAt,
-					}),
+							startsAt: schema.venueAllotment.startsAt,
+							endsAt: schema.venueAllotment.endsAt,
+						},
+						schema.venueAllotment.id,
+					),
+					schema.venueAllotment.id,
 				),
 			})
 			.from(schema.event)
@@ -91,7 +95,7 @@ export const getCalendarEvents = dbAction(
 					isNull(schema.eventCategory.deletedAt),
 				),
 			)
-			.innerJoin(
+			.leftJoin(
 				schema.venueAllotment,
 				and(
 					data.venueId != null ? eq(schema.venueAllotment.venueId, data.venueId) : undefined,
@@ -99,14 +103,14 @@ export const getCalendarEvents = dbAction(
 					isNull(schema.venueAllotment.deletedAt),
 				),
 			)
-			.innerJoin(
+			.leftJoin(
 				schema.venue,
 				and(
 					eq(schema.venueAllotment.venueId, schema.venue.id),
 					isNull(schema.venueAllotment.deletedAt),
 				),
 			)
-			.innerJoin(
+			.leftJoin(
 				schema.venueType,
 				and(eq(schema.venue.venueTypeId, schema.venueType.id), isNull(schema.venueType.deletedAt)),
 			)

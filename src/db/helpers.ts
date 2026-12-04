@@ -26,18 +26,35 @@ export function jsonBuildObject<T extends SelectedFields<any, any>>(shape: T) {
 	return sql<SelectResultFields<T>>`jsonb_build_object(${sql.join(chunks)})`;
 }
 
-export function jsonAgg<T>(shape: SQL<T>, filterOn?: SQL | PgColumn) {
-	return filterOn
-		? sql<T[]>`coalesce(jsonb_agg(${shape}) filter (where ${filterOn} is not null),'[]'::jsonb)`
-		: sql<T[]>`coalesce(jsonb_agg(${shape}), '[]'::jsonb)`;
-}
-
-export function jsonAggDistinct<T>(shape: SQL<T>, filterOn?: SQL | PgColumn) {
+type JsonAggFilter = SQL | PgColumn;
+export function jsonAgg<T>(shape: SQL<T>): SQL<T[]>;
+export function jsonAgg<T>(shape: SQL<T>, filterOn: undefined): SQL<T[]>;
+export function jsonAgg<T>(shape: SQL<T>, filterOn: JsonAggFilter): SQL<NonNullable<T>[]>;
+export function jsonAgg<T>(
+	shape: SQL<T>,
+	filterOn: JsonAggFilter | undefined,
+): SQL<T[] | NonNullable<T>[]>;
+export function jsonAgg<T>(shape: SQL<T>, filterOn?: JsonAggFilter) {
 	return filterOn
 		? sql<
-				T[]
+				NonNullable<T>[]
+			>`coalesce(jsonb_agg(${shape}) filter (where ${filterOn} is not null),'[]'::jsonb)`
+		: sql<T[]>`coalesce(jsonb_agg(${shape}),'[]'::jsonb)`;
+}
+
+export function jsonAggDistinct<T>(shape: SQL<T>): SQL<T[]>;
+export function jsonAggDistinct<T>(shape: SQL<T>, filterOn: undefined): SQL<T[]>;
+export function jsonAggDistinct<T>(shape: SQL<T>, filterOn: JsonAggFilter): SQL<NonNullable<T>[]>;
+export function jsonAggDistinct<T>(
+	shape: SQL<T>,
+	filterOn: JsonAggFilter | undefined,
+): SQL<T[] | NonNullable<T>[]>;
+export function jsonAggDistinct<T>(shape: SQL<T>, filterOn?: JsonAggFilter) {
+	return filterOn
+		? sql<
+				NonNullable<T>[]
 			>`coalesce(jsonb_agg(distinct ${shape}) filter (where ${filterOn} is not null),'[]'::jsonb)`
-		: sql<T[]>`coalesce(jsonb_agg(distinct ${shape}), '[]'::jsonb)`;
+		: sql<T[]>`coalesce(jsonb_agg(distinct ${shape}),'[]'::jsonb)`;
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: I dont know how & I dont have time
