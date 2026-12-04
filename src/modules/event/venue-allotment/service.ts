@@ -48,10 +48,16 @@ export async function createVenueAllotment(
 	if (!hasAuthorityOverVenue)
 		throw new ForbiddenError("None of the organizers are allowed to request this venue for events");
 
+	// todo: temp fix. must do this while getting the results from the db + parsing the user input.
+	const allotmentStartsAt = new Date(input.startsAt),
+		allotmentEndsAt = new Date(input.endsAt);
+	const eventStartsAt = new Date(event.startsAt),
+		eventEndsAt = new Date(event.endsAt);
+
 	if (
-		input.startsAt < event.startsAt ||
-		input.endsAt > event.endsAt ||
-		input.startsAt >= input.endsAt
+		allotmentStartsAt < eventStartsAt ||
+		allotmentEndsAt > eventEndsAt ||
+		allotmentStartsAt >= allotmentEndsAt
 	) {
 		throw new BadRequestError("Allotment must fall within the event's period");
 	}
