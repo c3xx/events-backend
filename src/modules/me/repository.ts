@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { jsonAgg, jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
@@ -132,6 +132,7 @@ export const getCalendarEvents = dbAction(
 				schema.eventCategory.id,
 				hostOrganization.id,
 				hostOrganizationType.id,
-			);
+			)
+			.having(data.venueId != null ? sql<number>`count(${schema.venue.id}) > 0` : undefined);
 	},
 );
