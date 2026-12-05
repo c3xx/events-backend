@@ -189,6 +189,60 @@ export const findAllAuthorityHolders = dbAction(
 	},
 );
 
+/**
+ * Find all organizations that are subject to an authority held by the given organizations
+ * (optionally only authorities carrying all of `withPermissions`).
+ */
+export const findAllAuthoritySubjectOrganizations = dbAction(
+	async (
+		data: { holderOrganizationIds: id.Organization[] },
+		filters?: {
+			// if defined, only the authorities with ALL the required permissions are considered.
+			withPermissions?: AuthorityPermissionCode[];
+		},
+	) => {
+		if (data.holderOrganizationIds.length === 0) return [];
+
+		const requiredPermissions = filters?.withPermissions?.length
+			? [...new Set(filters.withPermissions)]
+			: undefined;
+
+		return await db
+			.selectDistinct({ id: schema.organization.id, name: schema.organization.name })
+			.from(schema.managedEntityAuthority)
+			.innerJoin(
+				aliases.holderManagedEntity,
+				and(
+					eq(schema.managedEntityAuthority.holderId, aliases.holderManagedEntity.id),
+					eq(aliases.holderManagedEntity.managedEntityType, "organization"),
+					inArray(aliases.holderManagedEntity.refId, data.holderOrganizationIds),
+					isNull(aliases.holderManagedEntity.deletedAt),
+				),
+			)
+			.innerJoin(
+				aliases.subjectManagedEntity,
+				and(
+					eq(schema.managedEntityAuthority.subjectId, aliases.subjectManagedEntity.id),
+					eq(aliases.subjectManagedEntity.managedEntityType, "organization"),
+					isNull(aliases.subjectManagedEntity.deletedAt),
+				),
+			)
+			.innerJoin(
+				schema.organization,
+				and(
+					eq(schema.organization.id, aliases.subjectManagedEntity.refId),
+					isNull(schema.organization.deletedAt),
+				),
+			)
+			.where(
+				and(
+					isNull(schema.managedEntityAuthority.deletedAt),
+					...(requiredPermissions ?? []).map((permissionCode) => hasPermission(permissionCode)),
+				),
+			);
+	},
+);
+
 export const hasAuthorityHolder = dbAction(
 	async (
 		data:

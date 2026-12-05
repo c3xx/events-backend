@@ -98,6 +98,65 @@ export const findPendingEventsForUser = dbAction(async (userId: id.User) => {
 		.groupBy(schema.event.id, schema.eventType.id, schema.eventCategory.id, parentEvent.id);
 });
 
+export const countPendingEventsForUser = dbAction(async (userId: id.User) => {
+	const [row] = await db
+		.select({ count: sql<number>`count(distinct ${schema.event.id})::integer` })
+		.from(schema.workflowInstanceStepAssignment)
+		.innerJoin(
+			schema.userRole,
+			eq(schema.workflowInstanceStepAssignment.userRoleId, schema.userRole.id),
+		)
+		.innerJoin(
+			schema.workflowInstanceStepTargetGroup,
+			eq(
+				schema.workflowInstanceStepAssignment.targetGroupId,
+				schema.workflowInstanceStepTargetGroup.id,
+			),
+		)
+		.innerJoin(
+			schema.workflowInstanceStepRole,
+			eq(schema.workflowInstanceStepTargetGroup.stepRoleId, schema.workflowInstanceStepRole.id),
+		)
+		.innerJoin(
+			schema.workflowInstanceStep,
+			eq(schema.workflowInstanceStepRole.stepId, schema.workflowInstanceStep.id),
+		)
+		.innerJoin(
+			schema.workflowInstance,
+			eq(schema.workflowInstanceStep.instanceId, schema.workflowInstance.id),
+		)
+		.innerJoin(schema.event, eq(schema.workflowInstance.eventId, schema.event.id))
+		.innerJoin(
+			schema.eventOrganizer,
+			and(
+				eq(schema.eventOrganizer.eventId, schema.event.id),
+				isNull(schema.eventOrganizer.deletedAt),
+			),
+		)
+		.innerJoin(
+			schema.organization,
+			and(
+				eq(schema.organization.id, schema.eventOrganizer.organizationId),
+				isNull(schema.organization.deletedAt),
+			),
+		)
+		.where(
+			and(
+				eq(schema.userRole.userId, userId),
+				eq(schema.workflowInstanceStepAssignment.status, "pending"),
+				eq(schema.workflowInstanceStep.status, "active"),
+				eq(schema.workflowInstance.status, "active"),
+				eq(schema.userRole.isActive, true),
+				isNull(schema.userRole.deletedAt),
+				isNull(schema.workflowInstanceStep.deletedAt),
+				isNull(schema.workflowInstanceStepAssignment.deletedAt),
+				isNull(schema.workflowInstance.deletedAt),
+				isNull(schema.event.deletedAt),
+			),
+		);
+	return row?.count ?? 0;
+});
+
 export const findEventByIdSimple = dbAction(async (eventId: id.Event) => {
 	return await db.query.event.findFirst({
 		where: and(eq(schema.event.id, eventId), isNull(schema.event.deletedAt)),

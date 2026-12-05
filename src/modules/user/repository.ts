@@ -44,13 +44,16 @@ export const getUsers = dbAction(async () => {
 });
 
 export const getUserOrganizations = dbAction(
-	async (id: id.User, permission?: UserPermissionCode) => {
+	async (id: id.User, permission?: UserPermissionCode, options?: { activeOnly?: boolean }) => {
 		const conditions: SQL[] = [
 			eq(schema.userRole.userId, id),
 			eq(schema.managedEntity.managedEntityType, "organization"),
 			isNull(schema.userRole.deletedAt),
 		];
 
+		if (options?.activeOnly) {
+			conditions.push(eq(schema.userRole.isActive, true));
+		}
 		if (permission) {
 			conditions.push(eq(schema.permission.code, permission));
 		}

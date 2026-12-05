@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
-import { jsonAggDistinct, jsonBuildObject } from "@/db/helpers.js";
+import { jsonAggDistinct, jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
 import { resolveStep } from "./progression.js";
@@ -537,5 +537,87 @@ export const abortWorkflowInstance = dbAction(
 				.set({ status: "draft" })
 				.where(and(eq(schema.event.id, eventId), isNull(schema.event.deletedAt)));
 		});
+	},
+);
+
+export const findInstanceStepsByInstanceIds = dbAction(
+	async (instanceIds: id.WorkflowInstance[]) => {
+		if (instanceIds.length === 0) return [];
+
+		return await db
+			.select({
+				instanceId: schema.workflowInstance.id,
+				initialStepId: schema.workflowInstance.initialStepId,
+				id: schema.workflowInstanceStep.id,
+				nextStepId: schema.workflowInstanceStep.nextStepId,
+				name: schema.workflowInstanceStep.name,
+				status: schema.workflowInstanceStep.status,
+				// keyed on the user (not the assignment): an assignment whose user_role/user was removed
+				// would otherwise be emitted with user: { id: null, fullName: null }
+				pendingAssignments: jsonAggDistinct(
+					jsonBuildObjectNullable(
+						{
+							id: schema.workflowInstanceStepAssignment.id,
+							user: jsonBuildObject({
+								id: schema.user.id,
+								fullName: schema.user.fullName,
+							}),
+						},
+						schema.user.id,
+					),
+					schema.user.id,
+				),
+			})
+			.from(schema.workflowInstance)
+			.innerJoin(
+				schema.workflowInstanceStep,
+				and(
+					eq(schema.workflowInstanceStep.instanceId, schema.workflowInstance.id),
+					isNull(schema.workflowInstanceStep.deletedAt),
+				),
+			)
+			.leftJoin(
+				schema.workflowInstanceStepRole,
+				and(
+					eq(schema.workflowInstanceStepRole.stepId, schema.workflowInstanceStep.id),
+					isNull(schema.workflowInstanceStepRole.deletedAt),
+				),
+			)
+			.leftJoin(
+				schema.workflowInstanceStepTargetGroup,
+				and(
+					eq(schema.workflowInstanceStepTargetGroup.stepRoleId, schema.workflowInstanceStepRole.id),
+					isNull(schema.workflowInstanceStepTargetGroup.deletedAt),
+				),
+			)
+			.leftJoin(
+				schema.workflowInstanceStepAssignment,
+				and(
+					eq(
+						schema.workflowInstanceStepAssignment.targetGroupId,
+						schema.workflowInstanceStepTargetGroup.id,
+					),
+					eq(schema.workflowInstanceStepAssignment.status, "pending"),
+					isNull(schema.workflowInstanceStepAssignment.deletedAt),
+				),
+			)
+			.leftJoin(
+				schema.userRole,
+				and(
+					eq(schema.userRole.id, schema.workflowInstanceStepAssignment.userRoleId),
+					isNull(schema.userRole.deletedAt),
+				),
+			)
+			.leftJoin(
+				schema.user,
+				and(eq(schema.user.id, schema.userRole.userId), isNull(schema.user.deletedAt)),
+			)
+			.where(
+				and(
+					inArray(schema.workflowInstance.id, instanceIds),
+					isNull(schema.workflowInstance.deletedAt),
+				),
+			)
+			.groupBy(schema.workflowInstance.id, schema.workflowInstanceStep.id);
 	},
 );
