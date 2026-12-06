@@ -27,7 +27,9 @@ async function getVisibility(user: AuthenticatedUser) {
 
 	return {
 		organizationIds: [...new Set(ownOrganizations.map((org) => org.id))],
-		authorityHostOrganizationIds: [...new Set(authoritySubjectOrganizations.map((org) => org.id))],
+		authoritySubjectOrganizationIds: [
+			...new Set(authoritySubjectOrganizations.map((org) => org.id)),
+		],
 	};
 }
 
@@ -36,7 +38,6 @@ function uniqueByUser<T extends { user: { id: number } }>(assignments: T[]): T[]
 	return assignments.filter((a) => !seen.has(a.user.id) && !!seen.add(a.user.id));
 }
 
-// Approval progress of the events of the given organizations (pending, or recently denied).
 async function getPendingEvents(visibility: Visibility) {
 	const events = await repository.findEventApprovalStatuses(visibility);
 	if (events.length === 0) return [];
@@ -68,7 +69,7 @@ async function getPendingEvents(visibility: Visibility) {
 export async function getDashboard(user: AuthenticatedUser) {
 	const visibility = await getVisibility(user);
 	const canViewEvents =
-		visibility.organizationIds.length > 0 || visibility.authorityHostOrganizationIds.length > 0;
+		visibility.organizationIds.length > 0 || visibility.authoritySubjectOrganizationIds.length > 0;
 
 	const [pendingEvents, approvedEvents, upcomingEvents, pendingReports, pendingEventApprovals] =
 		await Promise.all([
@@ -76,7 +77,6 @@ export async function getDashboard(user: AuthenticatedUser) {
 			canViewEvents ? repository.countApprovedEvents(visibility) : 0,
 			repository.findUpcomingEvents({ limit: UPCOMING_EVENTS_LIMIT }),
 			canViewEvents ? repository.findPendingReports(visibility) : null,
-			// events awaiting this user's own approval
 			approvalAssignmentsRepository.countPendingEventsForUser(user.id),
 		]);
 

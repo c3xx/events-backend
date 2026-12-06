@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { jsonAggDistinct, jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
@@ -6,10 +6,10 @@ import { dbAction } from "@/lib/helpers.js";
 
 type Visibility = {
 	organizationIds: id.Organization[];
-	authorityHostOrganizationIds: id.Organization[];
+	authoritySubjectOrganizationIds: id.Organization[];
 };
 
-const organizerExists = (organizationIds: id.Organization[], hostOnly: boolean) =>
+const organizerExists = (organizationIds: id.Organization[]) =>
 	exists(
 		db
 			.select({ val: sql`1` })
@@ -18,24 +18,17 @@ const organizerExists = (organizationIds: id.Organization[], hostOnly: boolean) 
 				and(
 					eq(schema.eventOrganizer.eventId, schema.event.id),
 					inArray(schema.eventOrganizer.organizationId, organizationIds),
-					hostOnly ? eq(schema.eventOrganizer.role, "host") : undefined,
 					isNull(schema.eventOrganizer.deletedAt),
 				),
 			),
 	);
 
 const isVisibleTo = (visibility: Visibility) => {
-	const conditions = [
-		visibility.organizationIds.length > 0
-			? organizerExists(visibility.organizationIds, false)
-			: undefined,
-		visibility.authorityHostOrganizationIds.length > 0
-			? organizerExists(visibility.authorityHostOrganizationIds, true)
-			: undefined,
-	].filter((condition) => condition != null);
-
-	if (conditions.length === 0) return sql`false`;
-	return or(...conditions);
+	const organizationIds = [
+		...new Set([...visibility.organizationIds, ...visibility.authoritySubjectOrganizationIds]),
+	];
+	if (organizationIds.length === 0) return sql`false`;
+	return organizerExists(organizationIds);
 };
 
 export const countApprovedEvents = dbAction(async (data: Visibility) => {
@@ -190,7 +183,7 @@ export const findPendingReports = dbAction(async (data: Visibility) => {
 			),
 		)
 		.groupBy(schema.event.id, schema.eventType.id, schema.eventCategory.id)
-		.orderBy(desc(schema.event.endsAt));
+		.orderBy(asc(schema.event.endsAt));
 });
 
 export const findEventApprovalStatuses = dbAction(async (data: Visibility) => {
@@ -245,7 +238,6 @@ export const findEventApprovalStatuses = dbAction(async (data: Visibility) => {
 				isNull(schema.organization.deletedAt),
 			),
 		)
-		// only the latest workflow instance of the event matters
 		.innerJoin(
 			schema.workflowInstance,
 			and(
@@ -272,5 +264,5 @@ export const findEventApprovalStatuses = dbAction(async (data: Visibility) => {
 			parentEvent.id,
 			schema.workflowInstance.id,
 		)
-		.orderBy(desc(schema.event.createdAt), desc(schema.event.id));
+		.orderBy(asc(schema.event.createdAt), asc(schema.event.id));
 });
