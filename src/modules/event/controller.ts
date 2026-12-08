@@ -177,3 +177,27 @@ export const cancelEvent: ScopedApiRequestHandler<EventScope, true> = async (req
 	await service.cancelApprovedEvent(user, res.locals.event);
 	return ok(res, true);
 };
+
+export const getChildEvents: ScopedApiRequestHandler<
+	EventScope,
+	{
+		id: id.Event;
+		title: string;
+		type: { id: id.EventType; name: string };
+		category: { id: id.EventCategory; name: string };
+		status: EventStatus;
+		createdAt: string;
+		startsAt: string;
+		organizers: {
+			id: number;
+			organization: {
+				id: number;
+				name: string;
+			};
+			role: EventOrganizerRole;
+		}[];
+	}[]
+> = async (_req, res) => {
+	const result = await service.getChildEvents(res.locals.event.id);
+	return ok(res, result);
+};
