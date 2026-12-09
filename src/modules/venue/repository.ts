@@ -1,4 +1,4 @@
-import { and, eq, exists, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { jsonAggDistinct, jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
@@ -280,7 +280,7 @@ export const findVenueAllottedEvents = dbAction(
 					isNull(schema.facilityType.deletedAt),
 				),
 			)
-			.where(isNull(schema.event.deletedAt))
+			.where(and(eq(schema.event.status, "approved"), isNull(schema.event.deletedAt)))
 			.groupBy(schema.event.id, schema.eventType.id, schema.eventCategory.id, parentEvent.id)
 			.orderBy(schema.event.startsAt);
 
