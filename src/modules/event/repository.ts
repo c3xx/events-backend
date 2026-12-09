@@ -169,7 +169,7 @@ export const findEventById = dbAction(async (eventId: id.Event) => {
 				venuePolicy: schema.eventType.venuePolicy,
 				parentable: sql<boolean>`${exists(
 					db
-						.select({ parentTypeId: schema.eventTypeAllowedParent.parentTypeId })
+						.select({ value: sql`1` })
 						.from(schema.eventTypeAllowedParent)
 						.where(eq(schema.eventTypeAllowedParent.parentTypeId, schema.eventType.id)),
 				)}`,
