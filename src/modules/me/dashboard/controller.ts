@@ -75,7 +75,6 @@ export const getUpcomingEvents: ApiRequestHandler<
 				name: string;
 			};
 		}[];
-		matchedScopes: ("own" | "authority" | "approval")[];
 	}[]
 > = async (req, res) => {
 	const user = getAuthenticatedUser(req);

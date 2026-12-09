@@ -1,17 +1,17 @@
 import z from "zod";
+import { UPCOMING_EVENT_SCOPES } from "@/lib/constants.js";
 import {
 	EventCategoryIdSchema,
 	EventTypeIdSchema,
 	OrganizationIdSchema,
 } from "@/lib/common-schema.js";
 
-export const UPCOMING_EVENT_SCOPES = ["own", "authority", "approval", "all"] as const; //can this be added to commmon-schema?
 export type UpcomingEventScope = (typeof UPCOMING_EVENT_SCOPES)[number];
 
 export type UpcomingEventMatchedScope = Exclude<UpcomingEventScope, "all">;
 
 export const DEFAULT_UPCOMING_EVENT_SCOPES: UpcomingEventScope[] = ["own", "authority", "approval"];
-export const DEFAULT_UPCOMING_EVENTS_LIMIT = 10;
+export const DEFAULT_UPCOMING_EVENTS_LIMIT = 20;
 export const MAX_UPCOMING_EVENTS_LIMIT = 50;
 
 export const getUpcomingEventsQuerySchema = z
@@ -33,16 +33,17 @@ export const getUpcomingEventsQuerySchema = z
 					)
 					.nonempty({ error: "Expected at least one scope" }),
 			),
-		typeId: EventTypeIdSchema(),
-		categoryId: EventCategoryIdSchema(),
-		organizationId: OrganizationIdSchema(),
+		typeId: EventTypeIdSchema().optional(),
+		categoryId: EventCategoryIdSchema().optional(),
+		organizationId: OrganizationIdSchema().optional(),
 		limit: z.coerce
 			.number({ error: "Invalid limit" })
 			.int({ error: "Invalid limit" })
 			.positive({ error: "Limit must be positive" })
 			.max(MAX_UPCOMING_EVENTS_LIMIT, {
 				error: `Limit cannot exceed ${MAX_UPCOMING_EVENTS_LIMIT}`,
-			}),
+			})
+			.optional(),
 	})
 	.strict();
 

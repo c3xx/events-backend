@@ -30,6 +30,7 @@ export const FACILITY_WORKFLOW_PARTICIPATION_POLICIES = ["include", "exclude"] a
 export const FACILITY_ASSOCIATION_METHODS = ["event", "venue_allotment"] as const;
 
 // Events
+export const UPCOMING_EVENT_SCOPES = ["own", "authority", "approval", "all"] as const;
 export const EVENT_TYPE_VENUE_POLICY = ["required", "optional", "forbidden"] as const;
 export const EVENT_TYPE_COLLABORATION_POLICY = ["required", "optional", "forbidden"] as const;
 export const EVENT_STATUS = ["draft", "pending", "approved", "cancelled", "overridden"] as const; // todo: an event should not get overridden by changing its status

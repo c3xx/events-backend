@@ -91,18 +91,6 @@ export const findUpcomingEvents = dbAction(async (data: UpcomingEventsInput) => 
 		scopeCondition = or(...selected);
 	}
 
-	const matchedScopes = sql<UpcomingEventMatchedScope[]>`to_jsonb(array_remove(array[${
-		scopePredicates.own ? sql`case when ${scopePredicates.own} then 'own' end` : sql`null`
-	}, ${
-		scopePredicates.authority
-			? sql`case when ${scopePredicates.authority} then 'authority' end`
-			: sql`null`
-	}, ${
-		scopePredicates.approval
-			? sql`case when ${scopePredicates.approval} then 'approval' end`
-			: sql`null`
-	}]::text[], null))`;
-
 	return await db
 		.select({
 			id: schema.event.id,
@@ -144,7 +132,6 @@ export const findUpcomingEvents = dbAction(async (data: UpcomingEventsInput) => 
 				),
 				schema.venue.id,
 			),
-			matchedScopes,
 		})
 		.from(schema.event)
 		.innerJoin(schema.eventType, eq(schema.event.typeId, schema.eventType.id))
