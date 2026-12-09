@@ -45,5 +45,12 @@ export const venueScopedSchema = z
 	})
 	.strict();
 
+export const getVenueAllottedEventsSchema = z
+	.object({
+		filter: z.enum(["all", "upcoming"]).default("all"),
+	})
+	.strict();
+
 export type CreateVenueSchema = z.output<typeof createVenueSchema>;
 export type VenueScopedSchema = z.output<typeof venueScopedSchema>;
+export type GetVenueAllottedEventsSchema = z.output<typeof getVenueAllottedEventsSchema>;

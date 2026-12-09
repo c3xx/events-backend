@@ -62,3 +62,50 @@ export const getVenue: ScopedApiRequestHandler<
 	const result = await service.getVenue(res.locals.venue);
 	return ok(res, result);
 };
+
+export const getVenueAllottedEvents: ScopedApiRequestHandler<
+	VenueScope,
+	{
+		id: id.Event;
+		title: string;
+		expectedParticipants: number;
+		status: EventStatus;
+		startsAt: string;
+		endsAt: string;
+		type: {
+			id: id.EventType;
+			name: string;
+		};
+		category: { id: id.EventCategory; name: string };
+		parentEvent: { id: number; title: string } | null;
+		organizers: {
+			id: id.EventOrganizer;
+			organization: { id: id.Organization; name: string };
+			role: EventOrganizerRole;
+		}[];
+		venueAllotments: {
+			id: id.VenueAllotment;
+			startsAt: string;
+			endsAt: string;
+			facilities: {
+				id: id.EventFacility;
+				venueAllotmentId: id.VenueAllotment | null;
+				facility: {
+					id: id.Facility;
+					name: string;
+					type: {
+						id: id.FacilityType;
+						name: string;
+					};
+				};
+			}[];
+		}[];
+	}[]
+> = async (req, res) => {
+	const query = schemas.getVenueAllottedEventsSchema.parse(req.query);
+	const result = await service.getVenueAllottedEvents(
+		res.locals.venue.id,
+		query,
+	);
+	return ok(res, result);
+};

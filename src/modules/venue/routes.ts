@@ -14,6 +14,7 @@ router.post("/", requireUserType("admin"), controller.createVenue);
 router.param("venueId", venueIdParamHandler);
 
 router.get("/:venueId", controller.getVenue);
+router.get("/:venueId/events", controller.getVenueAllottedEvents);
 
 router.use("/:venueId/members", membersRouter);
 router.use("/:venueId/authorities", authoritiesRouter);
