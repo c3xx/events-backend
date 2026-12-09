@@ -6,13 +6,17 @@ import { dbAction } from "@/lib/helpers.js";
 import { latestWorkflowInstanceIdOf } from "@/modules/event/workflow-instance/repository.js";
 import { hasAssignmentInLatestWorkflow } from "@/modules/me/approval-assignments/repository.js";
 import type { UpcomingEventMatchedScope, UpcomingEventScope } from "./schema.js";
+import type { EVENT_ORGANIZER_ROLES } from "@/lib/constants.js";
 
 export type Visibility = {
 	organizationIds: id.Organization[];
 	authoritySubjectOrganizationIds: id.Organization[];
 };
 
-const organizerExists = (organizationIds: id.Organization[]) =>
+type OrganizerRole = (typeof EVENT_ORGANIZER_ROLES)[number];
+
+const APPROVAL_STATUS_VISIBLE_ROLES: OrganizerRole[] = ["host", "co_host"];
+const organizerExists = (organizationIds: id.Organization[], roles?: OrganizerRole[]) =>
 	exists(
 		db
 			.select({ val: sql`1` })
@@ -21,6 +25,7 @@ const organizerExists = (organizationIds: id.Organization[]) =>
 				and(
 					eq(schema.eventOrganizer.eventId, schema.event.id),
 					inArray(schema.eventOrganizer.organizationId, organizationIds),
+					roles != null ? inArray(schema.eventOrganizer.role, roles) : undefined,
 					isNull(schema.eventOrganizer.deletedAt),
 				),
 			),
@@ -241,80 +246,80 @@ export const findPendingReports = dbAction(async (data: Visibility) => {
 		.orderBy(asc(schema.event.endsAt));
 });
 
-export const findEventApprovalStatuses = dbAction(
-	async (data: Visibility & { userId: id.User }) => {
-		const parentEvent = alias(schema.event, "parent_event");
+export const findEventApprovalStatuses = dbAction(async (data: Visibility) => {
+	const parentEvent = alias(schema.event, "parent_event");
 
-		return await db
-			.select({
-				id: schema.event.id,
-				title: schema.event.title,
-				type: jsonBuildObject({
-					id: schema.eventType.id,
-					name: schema.eventType.name,
-				}),
-				category: jsonBuildObject({
-					id: schema.eventCategory.id,
-					name: schema.eventCategory.name,
-				}),
-				parentEvent: jsonBuildObjectNullable(
-					{
-						id: parentEvent.id,
-						title: parentEvent.title,
-					},
-					parentEvent.id,
-				),
-				organizers: jsonAggDistinct(
-					jsonBuildObject({
-						id: schema.organization.id,
-						name: schema.organization.name,
-					}),
-				),
-				workflowInstanceId: schema.workflowInstance.id,
-			})
-			.from(schema.event)
-			.innerJoin(schema.eventType, eq(schema.event.typeId, schema.eventType.id))
-
-			.innerJoin(schema.eventCategory, eq(schema.event.categoryId, schema.eventCategory.id))
-			.leftJoin(
-				parentEvent,
-				and(eq(schema.event.parentEventId, parentEvent.id), isNull(parentEvent.deletedAt)),
-			)
-			.innerJoin(
-				schema.eventOrganizer,
-				and(
-					eq(schema.eventOrganizer.eventId, schema.event.id),
-					isNull(schema.eventOrganizer.deletedAt),
-				),
-			)
-			.innerJoin(
-				schema.organization,
-				and(
-					eq(schema.organization.id, schema.eventOrganizer.organizationId),
-					isNull(schema.organization.deletedAt),
-				),
-			)
-			.innerJoin(
-				schema.workflowInstance,
-				and(eq(schema.workflowInstance.id, latestWorkflowInstanceIdOf(schema.event.id))),
-			)
-			.where(
-				and(
-					isNull(schema.event.deletedAt),
-					or(isVisibleTo(data), hasAssignmentInLatestWorkflow(data.userId)),
-					or(
-						eq(schema.event.status, "pending"),
-						and(eq(schema.event.status, "draft"), eq(schema.workflowInstance.status, "denied")),
-					),
-				),
-			)
-			.groupBy(
-				schema.event.id,
-				schema.eventType.id,
-				schema.eventCategory.id,
+	return await db
+		.select({
+			id: schema.event.id,
+			title: schema.event.title,
+			type: jsonBuildObject({
+				id: schema.eventType.id,
+				name: schema.eventType.name,
+			}),
+			category: jsonBuildObject({
+				id: schema.eventCategory.id,
+				name: schema.eventCategory.name,
+			}),
+			parentEvent: jsonBuildObjectNullable(
+				{
+					id: parentEvent.id,
+					title: parentEvent.title,
+				},
 				parentEvent.id,
-				schema.workflowInstance.id,
-			)
-			.orderBy(asc(schema.event.createdAt), asc(schema.event.id));
-	},
-);
+			),
+			organizers: jsonAggDistinct(
+				jsonBuildObject({
+					id: schema.organization.id,
+					name: schema.organization.name,
+				}),
+			),
+			workflowInstanceId: schema.workflowInstance.id,
+		})
+		.from(schema.event)
+		.innerJoin(schema.eventType, eq(schema.event.typeId, schema.eventType.id))
+
+		.innerJoin(schema.eventCategory, eq(schema.event.categoryId, schema.eventCategory.id))
+		.leftJoin(
+			parentEvent,
+			and(eq(schema.event.parentEventId, parentEvent.id), isNull(parentEvent.deletedAt)),
+		)
+		.innerJoin(
+			schema.eventOrganizer,
+			and(
+				eq(schema.eventOrganizer.eventId, schema.event.id),
+				isNull(schema.eventOrganizer.deletedAt),
+			),
+		)
+		.innerJoin(
+			schema.organization,
+			and(
+				eq(schema.organization.id, schema.eventOrganizer.organizationId),
+				isNull(schema.organization.deletedAt),
+			),
+		)
+		.innerJoin(
+			schema.workflowInstance,
+			and(eq(schema.workflowInstance.id, latestWorkflowInstanceIdOf(schema.event.id))),
+		)
+		.where(
+			and(
+				isNull(schema.event.deletedAt),
+				data.organizationIds.length > 0
+					? organizerExists(data.organizationIds, APPROVAL_STATUS_VISIBLE_ROLES)
+					: sql`false`,
+				or(
+					eq(schema.event.status, "pending"),
+					and(eq(schema.event.status, "draft"), eq(schema.workflowInstance.status, "denied")),
+				),
+			),
+		)
+		.groupBy(
+			schema.event.id,
+			schema.eventType.id,
+			schema.eventCategory.id,
+			parentEvent.id,
+			schema.workflowInstance.id,
+		)
+		.orderBy(asc(schema.event.createdAt), asc(schema.event.id));
+});

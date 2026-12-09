@@ -16,8 +16,8 @@ function uniqueByUser<T extends { user: { id: number } }>(assignments: T[]): T[]
 	return assignments.filter((a) => !seen.has(a.user.id) && !!seen.add(a.user.id));
 }
 
-async function getPendingEvents(user: AuthenticatedUser, visibility: Visibility) {
-	const events = await repository.findEventApprovalStatuses({ ...visibility, userId: user.id });
+async function getPendingEvents(visibility: Visibility) {
+	const events = await repository.findEventApprovalStatuses(visibility);
 	if (events.length === 0) return [];
 
 	const stepRows = await workflowInstanceRepository.findInstanceStepsByInstanceIds(
@@ -48,13 +48,10 @@ export async function getDashboard(user: AuthenticatedUser) {
 	const visibility = await getVisibility(user);
 	const canViewEvents =
 		visibility.organizationIds.length > 0 || visibility.authoritySubjectOrganizationIds.length > 0;
-
-	const hasApprovalAssignments = canViewEvents
-		? true
-		: await repository.hasApprovalAssignments(user.id);
+	const canViewPendingEvents = visibility.organizationIds.length > 0;
 
 	const [pendingEvents, approvedEvents, pendingReports, pendingEventApprovals] = await Promise.all([
-		canViewEvents || hasApprovalAssignments ? getPendingEvents(user, visibility) : null,
+		canViewPendingEvents ? getPendingEvents(visibility) : null,
 		canViewEvents ? repository.countApprovedEvents(visibility) : 0,
 		canViewEvents ? repository.findPendingReports(visibility) : null,
 		approvalAssignmentsRepository.countPendingEventsForUser(user.id),

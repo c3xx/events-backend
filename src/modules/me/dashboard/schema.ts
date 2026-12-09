@@ -32,7 +32,8 @@ export const getUpcomingEventsQuerySchema = z
 						}),
 					)
 					.nonempty({ error: "Expected at least one scope" }),
-			),
+			)
+			.optional(),
 		typeId: EventTypeIdSchema().optional(),
 		categoryId: EventCategoryIdSchema().optional(),
 		organizationId: OrganizationIdSchema().optional(),
