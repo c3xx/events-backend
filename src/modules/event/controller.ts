@@ -187,15 +187,18 @@ export const getChildEvents: ScopedApiRequestHandler<
 		type: { id: id.EventType; name: string };
 		category: { id: id.EventCategory; name: string };
 		status: EventStatus;
-		createdAt: string;
 		startsAt: string;
+		endsAt: string;
 		organizers: {
-			id: number;
-			organization: {
-				id: number;
+			id: id.Organization;
+			name: string;
+		}[];
+		venueAllotments: {
+			id: id.VenueAllotment;
+			venue: {
+				id: id.Venue;
 				name: string;
 			};
-			role: EventOrganizerRole;
 		}[];
 	}[]
 > = async (_req, res) => {

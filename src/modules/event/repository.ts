@@ -592,13 +592,12 @@ export const findVenueCandidates = dbAction(
 	},
 );
 
-export async function findChildEvents(parentEventId: id.Event) {
+export const findChildEvents = dbAction(async (parentEventId: id.Event) => {
 	return await db
 		.select({
 			id: schema.event.id,
 			title: schema.event.title,
 			status: schema.event.status,
-			createdAt: schema.event.createdAt,
 			startsAt: schema.event.startsAt,
 			endsAt: schema.event.endsAt,
 			type: jsonBuildObject({
@@ -611,11 +610,16 @@ export async function findChildEvents(parentEventId: id.Event) {
 			}),
 			organizers: jsonAggDistinct(
 				jsonBuildObject({
-					id: schema.eventOrganizer.id,
-					role: schema.eventOrganizer.role,
-					organization: jsonBuildObject({
-						id: schema.organization.id,
-						name: schema.organization.name,
+					id: schema.organization.id,
+					name: schema.organization.name,
+				}),
+			),
+			venueAllotments: jsonAggDistinct(
+				jsonBuildObject({
+					id: schema.venueAllotment.id,
+					venue: jsonBuildObject({
+						id: schema.venue.id,
+						name: schema.venue.name,
 					}),
 				}),
 			),
@@ -646,8 +650,10 @@ export async function findChildEvents(parentEventId: id.Event) {
 				isNull(schema.organization.deletedAt),
 			),
 		)
+		.innerJoin(schema.venueAllotment, eq(schema.venueAllotment.eventId, schema.event.id))
+		.innerJoin(schema.venue, eq(schema.venue.id, schema.venueAllotment.venueId))
 		.where(and(eq(schema.event.parentEventId, parentEventId), isNull(schema.event.deletedAt)))
 
 		.orderBy(schema.event.startsAt)
 		.groupBy(schema.event.id, schema.eventType.id, schema.eventCategory.id);
-}
+});
