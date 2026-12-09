@@ -1,8 +1,12 @@
 import { and, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { jsonAggDistinct, jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
 import { resolveStep } from "./progression.js";
+
+export const latestWorkflowInstanceIdOf = (eventId: PgColumn) =>
+	sql`(select wi.id from workflow_instance wi where wi.event_id = ${eventId} and wi.deleted_at is null order by wi.created_at desc, wi.id desc limit 1)`;
 
 export const findActiveInstance = dbAction(async (eventId: id.Event) => {
 	return await db.query.workflowInstance.findFirst({

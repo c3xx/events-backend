@@ -1,4 +1,5 @@
 import { getAuthenticatedUser, ok } from "@/lib/helpers.js";
+import * as schemas from "./schema.js";
 import * as service from "./service.js";
 
 export const getDashboard: ApiRequestHandler<{
@@ -32,7 +33,27 @@ export const getDashboard: ApiRequestHandler<{
 		  }[]
 		| null;
 
-	upcomingEvents: {
+	pendingReports:
+		| {
+				id: id.Event;
+				title: string;
+				type: { id: number; name: string };
+				category: { id: number; name: string };
+				organizers: {
+					id: id.Organization;
+					name: string;
+				}[];
+				completed_at: string;
+		  }[]
+		| null;
+}> = async (req, res) => {
+	const user = getAuthenticatedUser(req);
+	const result = await service.getDashboard(user);
+	return ok(res, result);
+};
+
+export const getUpcomingEvents: ApiRequestHandler<
+	{
 		id: id.Event;
 		title: string;
 		parentEvent: {
@@ -54,23 +75,11 @@ export const getDashboard: ApiRequestHandler<{
 				name: string;
 			};
 		}[];
-	}[];
-
-	pendingReports:
-		| {
-				id: id.Event;
-				title: string;
-				type: { id: number; name: string };
-				category: { id: number; name: string };
-				organizers: {
-					id: id.Organization;
-					name: string;
-				}[];
-				completed_at: string;
-		  }[]
-		| null;
-}> = async (req, res) => {
+		matchedScopes: ("own" | "authority" | "approval")[];
+	}[]
+> = async (req, res) => {
 	const user = getAuthenticatedUser(req);
-	const result = await service.getDashboard(user);
+	const query = schemas.getUpcomingEventsQuerySchema.parse(req.query);
+	const result = await service.getUpcomingEvents(user, query);
 	return ok(res, result);
 };

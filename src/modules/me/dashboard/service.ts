@@ -1,45 +1,23 @@
 import { orderWorkflowSteps, unreachable } from "@/lib/helpers.js";
 import * as workflowInstanceRepository from "@/modules/event/workflow-instance/repository.js";
 import * as approvalAssignmentsRepository from "@/modules/me/approval-assignments/repository.js";
-import * as userRepository from "@/modules/user/repository.js";
-import * as authorityRepository from "@/repositories/managed-entity-authority.js";
 import * as repository from "./repository.js";
+import {
+	DEFAULT_UPCOMING_EVENT_SCOPES,
+	DEFAULT_UPCOMING_EVENTS_LIMIT,
+	type GetUpcomingEventsQuerySchema,
+} from "./schema.js";
+import { getVisibility } from "./visibility.js";
 
-const UPCOMING_EVENTS_LIMIT = 10;
-
-type Visibility = Parameters<typeof repository.countApprovedEvents>[0];
-
-async function getVisibility(user: AuthenticatedUser) {
-	const ownOrganizations = await userRepository.getUserOrganizations(user.id, "event:view_own", {
-		activeOnly: true,
-	});
-
-	const authorityHolderOrganizations = await userRepository.getUserOrganizations(
-		user.id,
-		"authority_organization:view_organization_events",
-		{ activeOnly: true },
-	);
-	const authoritySubjectOrganizations =
-		await authorityRepository.findAllAuthoritySubjectOrganizations(
-			{ holderOrganizationIds: authorityHolderOrganizations.map((org) => org.id) },
-			{ withPermissions: ["event:view"] },
-		);
-
-	return {
-		organizationIds: [...new Set(ownOrganizations.map((org) => org.id))],
-		authoritySubjectOrganizationIds: [
-			...new Set(authoritySubjectOrganizations.map((org) => org.id)),
-		],
-	};
-}
+type Visibility = repository.Visibility;
 
 function uniqueByUser<T extends { user: { id: number } }>(assignments: T[]): T[] {
 	const seen = new Set<number>();
 	return assignments.filter((a) => !seen.has(a.user.id) && !!seen.add(a.user.id));
 }
 
-async function getPendingEvents(visibility: Visibility) {
-	const events = await repository.findEventApprovalStatuses(visibility);
+async function getPendingEvents(user: AuthenticatedUser, visibility: Visibility) {
+	const events = await repository.findEventApprovalStatuses({ ...visibility, userId: user.id });
 	if (events.length === 0) return [];
 
 	const stepRows = await workflowInstanceRepository.findInstanceStepsByInstanceIds(
@@ -71,20 +49,42 @@ export async function getDashboard(user: AuthenticatedUser) {
 	const canViewEvents =
 		visibility.organizationIds.length > 0 || visibility.authoritySubjectOrganizationIds.length > 0;
 
-	const [pendingEvents, approvedEvents, upcomingEvents, pendingReports, pendingEventApprovals] =
-		await Promise.all([
-			canViewEvents ? getPendingEvents(visibility) : null,
-			canViewEvents ? repository.countApprovedEvents(visibility) : 0,
-			repository.findUpcomingEvents({ limit: UPCOMING_EVENTS_LIMIT }),
-			canViewEvents ? repository.findPendingReports(visibility) : null,
-			approvalAssignmentsRepository.countPendingEventsForUser(user.id),
-		]);
+	const hasApprovalAssignments = canViewEvents
+		? true
+		: await repository.hasApprovalAssignments(user.id);
+
+	const [pendingEvents, approvedEvents, pendingReports, pendingEventApprovals] = await Promise.all([
+		canViewEvents || hasApprovalAssignments ? getPendingEvents(user, visibility) : null,
+		canViewEvents ? repository.countApprovedEvents(visibility) : 0,
+		canViewEvents ? repository.findPendingReports(visibility) : null,
+		approvalAssignmentsRepository.countPendingEventsForUser(user.id),
+	]);
 
 	return {
 		statistics:
 			canViewEvents || pendingEventApprovals > 0 ? { approvedEvents, pendingEventApprovals } : null,
 		pendingEvents,
-		upcomingEvents,
 		pendingReports,
 	};
+}
+
+export async function getUpcomingEvents(
+	user: AuthenticatedUser,
+	query: GetUpcomingEventsQuerySchema,
+) {
+	const scopes = query.scope ?? DEFAULT_UPCOMING_EVENT_SCOPES;
+
+	const visibility = await getVisibility(user);
+
+	return await repository.findUpcomingEvents({
+		userId: user.id,
+		visibility,
+		scopes,
+		filters: {
+			typeId: query.typeId,
+			categoryId: query.categoryId,
+			organizationId: query.organizationId,
+		},
+		limit: query.limit ?? DEFAULT_UPCOMING_EVENTS_LIMIT,
+	});
 }
