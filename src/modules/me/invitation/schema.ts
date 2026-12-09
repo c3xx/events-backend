@@ -1,15 +1,15 @@
 import z from "zod";
-import { idLike } from "@/lib/helpers.js";
+import { EventOrganizerInvitationIdSchema, RoleIdSchema } from "@/lib/common-schema.js";
 
 export const invitationScopedSchema = z
 	.object({
-		invitationId: idLike("Invalid invitation ID"),
+		invitationId: EventOrganizerInvitationIdSchema(),
 	})
 	.strict();
 
 export const respondToInvitationSchema = z
 	.object({
-		roleId: idLike("Invalid role ID"),
+		roleId: RoleIdSchema(),
 		status: z.enum(["accepted", "rejected"], {
 			error: "Status must be either accepted or rejected",
 		}),

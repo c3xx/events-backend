@@ -2,14 +2,18 @@ import { and, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { assert, describe, expect, test } from "vitest";
 import { db, schema } from "@/db/index.js";
+import { OrganizationIdSchema, OrganizationTypeIdSchema } from "@/lib/common-schema.js";
 import { NotFoundError } from "@/lib/errors.js";
+import * as organizationRepository from "@/modules/organization/repository.js";
 import { findOrganizationManagedEntity } from "@/modules/organization/repository.js";
-import {
-	createOrganization,
-	getOrganization,
-	getOrganizations,
-} from "@/modules/organization/service.js";
+import { createOrganization, getOrganizations } from "@/modules/organization/service.js";
 import { createTestOrganization, createTestOrganizationType } from "./integration-test-helpers.js";
+
+async function getOrganization(organizationId: id.Organization) {
+	const organization = await organizationRepository.getOrganization(organizationId);
+	if (organization == null) throw new NotFoundError("Could not find the organization");
+	return organization;
+}
 
 describe("Organization Integration Tests", () => {
 	describe("Create Organization", () => {
@@ -41,7 +45,7 @@ describe("Organization Integration Tests", () => {
 		test("rejects creation with non-existent organizationTypeId (FK)", async () => {
 			await expect(
 				createOrganization({
-					organizationTypeId: 9999999,
+					organizationTypeId: OrganizationTypeIdSchema().parse(9999999),
 					name: "Ghost Org",
 				}),
 			).rejects.toThrow();
@@ -53,7 +57,7 @@ describe("Organization Integration Tests", () => {
 				createOrganization({
 					organizationTypeId: orgType.id,
 					name: "Orphan Org",
-					parentOrganizationId: 9999999,
+					parentOrganizationId: OrganizationIdSchema().parse(9999999),
 				}),
 			).rejects.toThrow();
 		});
@@ -152,7 +156,9 @@ describe("Organization Integration Tests", () => {
 		});
 
 		test("throws NotFoundError for non-existent id", async () => {
-			await expect(getOrganization(999999)).rejects.toThrow(NotFoundError);
+			await expect(getOrganization(OrganizationIdSchema().parse(999999))).rejects.toThrow(
+				NotFoundError,
+			);
 		});
 
 		test("throws NotFoundError for soft-deleted id", async () => {

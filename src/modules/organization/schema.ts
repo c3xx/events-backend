@@ -1,4 +1,5 @@
 import z from "zod";
+import { OrganizationIdSchema, OrganizationTypeIdSchema } from "@/lib/common-schema.js";
 
 export const createOrganizationSchema = z
 	.object({
@@ -7,17 +8,13 @@ export const createOrganizationSchema = z
 			.trim()
 			.nonempty({ error: "Name cannot be empty" })
 			.max(256, { error: "Name cannot exceed 256 characters" }),
-		organizationTypeId: z.int({ error: "Invalid organization type ID" }),
-		parentOrganizationId: z.int({ error: "Invalid organization ID" }).nullish(), // note: do this everywhere
+		organizationTypeId: OrganizationTypeIdSchema(),
+		parentOrganizationId: OrganizationIdSchema().nullish(), // note: do this everywhere
 	})
 	.strict();
 
 export const organizationScopedSchema = z
-	.object({
-		id: z.coerce
-			.number({ error: "Invalid organization ID" })
-			.int({ error: "Invalid organization ID" }),
-	})
+	.object({ organizationId: OrganizationIdSchema() })
 	.strict();
 
 export type CreateOrganizationSchema = z.output<typeof createOrganizationSchema>;

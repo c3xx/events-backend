@@ -2,7 +2,10 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { schema } from "@/db/index.js";
 import { unreachable } from "@/lib/helpers.js";
 
-export async function resolveStep(tx: DbTransaction, stepId: number): Promise<void> {
+export async function resolveStep(
+	tx: DbTransaction,
+	stepId: id.WorkflowInstanceStep,
+): Promise<void> {
 	const step = await tx.query.workflowInstanceStep.findFirst({
 		where: eq(schema.workflowInstanceStep.id, stepId),
 		columns: { id: true, instanceId: true, nextStepId: true, status: true },
@@ -126,7 +129,11 @@ export async function resolveStep(tx: DbTransaction, stepId: number): Promise<vo
 
 async function advanceWorkflow(
 	tx: DbTransaction,
-	step: { id: number; instanceId: number; nextStepId: number | null },
+	step: {
+		id: id.WorkflowInstanceStep;
+		instanceId: id.WorkflowInstance;
+		nextStepId: id.WorkflowInstanceStep | null;
+	},
 	outcome: "completed" | "skipped" | "denied",
 ): Promise<void> {
 	await tx

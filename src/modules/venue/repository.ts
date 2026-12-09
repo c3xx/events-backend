@@ -6,11 +6,11 @@ import { dbAction, unreachable } from "@/lib/helpers.js";
 export const createVenue = dbAction(
 	async (data: {
 		name: string;
-		venueTypeId: number;
+		venueTypeId: id.VenueType;
 		maxCapacity: number;
 		accessLevel: VenueAccessLevel;
 		isAvailable: boolean;
-		organizationId?: number | null | undefined;
+		organizationId?: id.Organization | null | undefined;
 		unavailabilityReason?: string | undefined;
 	}) => {
 		const [inserted] = await db
@@ -49,7 +49,7 @@ export const getVenues = dbAction(async () => {
 	});
 });
 
-export const findVenueById = dbAction(async (venueId: number) => {
+export const findVenueById = dbAction(async (venueId: id.Venue) => {
 	const [venue] = await db
 		.select({
 			id: schema.venue.id,
@@ -58,6 +58,7 @@ export const findVenueById = dbAction(async (venueId: number) => {
 				id: schema.venueType.id,
 				name: schema.venueType.name,
 			}),
+			venueTypeId: schema.venue.venueTypeId,
 			maxCapacity: schema.venue.maxCapacity,
 			accessLevel: schema.venue.accessLevel,
 			isAvailable: schema.venue.isAvailable,
@@ -86,8 +87,19 @@ export const findVenueById = dbAction(async (venueId: number) => {
 				),
 				schema.facility.id,
 			),
+			managedEntity: jsonBuildObject({
+				id: schema.managedEntity.id,
+			}),
 		})
 		.from(schema.venue)
+		.innerJoin(
+			schema.managedEntity,
+			and(
+				eq(schema.managedEntity.managedEntityType, "venue"),
+				eq(schema.managedEntity.refId, schema.venue.id),
+				isNull(schema.managedEntity.deletedAt),
+			),
+		)
 		.innerJoin(
 			schema.venueType,
 			and(eq(schema.venue.venueTypeId, schema.venueType.id), isNull(schema.venueType.deletedAt)),
@@ -122,13 +134,13 @@ export const findVenueById = dbAction(async (venueId: number) => {
 			),
 		)
 		.where(and(eq(schema.venue.id, venueId), isNull(schema.venue.deletedAt)))
-		.groupBy(schema.venue.id, schema.venueType.id, schema.organization.id)
+		.groupBy(schema.venue.id, schema.venueType.id, schema.organization.id, schema.managedEntity.id)
 		.limit(1);
 
 	return venue;
 });
 
-export const findVenueManagedEntity = dbAction(async (venueId: number) => {
+export const findVenueManagedEntity = dbAction(async (venueId: id.Venue) => {
 	const [relatedManagedEntity] = await db
 		.select({ id: schema.managedEntity.id })
 		.from(schema.managedEntity)

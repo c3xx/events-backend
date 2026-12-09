@@ -1,5 +1,5 @@
 import z from "zod";
-import { idLike } from "@/lib/helpers.js";
+import { VenueIdSchema } from "@/lib/common-schema.js";
 
 export const updateProfileSchema = z
 	.object({
@@ -15,7 +15,7 @@ export const getCalendarParamsSchema = z
 	.object({
 		start: z.coerce.date().optional(),
 		next: z.coerce.number().int().positive().max(90),
-		venueId: idLike("Invalid venue ID").optional(),
+		venueId: VenueIdSchema().nullish(),
 		status: z
 			.string()
 			.transform((val) => val.split(",").map((s) => s.trim()))

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { assert, describe, expect, test } from "vitest";
 import { db, schema } from "@/db/index.js";
+import { WorkflowInstanceIdSchema } from "@/lib/common-schema.js";
 import { findEventById } from "@/modules/event/repository.js";
 import { createEvent, submitEvent } from "@/modules/event/service.js";
 import { getWorkflowInstance } from "@/modules/event/workflow-instance/service.js";
@@ -35,7 +36,7 @@ describe("Workflow Integration Tests", () => {
 
 			const _instance = await getWorkflowInstance(
 				{ id: fullEvent.id } as unknown as Parameters<typeof getWorkflowInstance>[0],
-				1,
+				WorkflowInstanceIdSchema().parse(1),
 			);
 			const dbInstance = await db.query.workflowInstance.findFirst({
 				where: eq(schema.workflowInstance.eventId, fullEvent.id),

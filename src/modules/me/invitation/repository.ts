@@ -5,7 +5,7 @@ import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
 
 export const findPendingInvitationsForUser = dbAction(
-	async (data: { userId: number; organizationIds: number[] }) => {
+	async (data: { userId: id.User; organizationIds: id.Organization[] }) => {
 		const senderOrganization = alias(schema.organization, "senderOrganization");
 		const senderOrganizationType = alias(schema.organizationType, "senderOrganizationType");
 		const recipientOrganization = alias(schema.organization, "recipientOrganization");
@@ -128,176 +128,180 @@ export const findPendingInvitationsForUser = dbAction(
 	},
 );
 
-export const findPendingInvitationById = dbAction(async (invitationId: number) => {
-	const senderOrganization = alias(schema.organization, "senderOrganization");
-	const senderOrganizationType = alias(schema.organizationType, "senderOrganizationType");
-	const recipientOrganization = alias(schema.organization, "recipientOrganization");
-	const recipientOrganizationType = alias(schema.organizationType, "recipientOrganizationType");
-	const parentEvent = alias(schema.event, "parentEvent");
+export const findPendingInvitationById = dbAction(
+	async (invitationId: id.EventOrganizerInvitation) => {
+		const senderOrganization = alias(schema.organization, "senderOrganization");
+		const senderOrganizationType = alias(schema.organizationType, "senderOrganizationType");
+		const recipientOrganization = alias(schema.organization, "recipientOrganization");
+		const recipientOrganizationType = alias(schema.organizationType, "recipientOrganizationType");
+		const parentEvent = alias(schema.event, "parentEvent");
 
-	const [invitation] = await db
-		.select({
-			id: schema.eventOrganizerInvitation.id,
-			intendedRole: schema.eventOrganizerInvitation.intendedRole,
-			invitedAt: schema.eventOrganizerInvitation.invitedAt,
+		const [invitation] = await db
+			.select({
+				id: schema.eventOrganizerInvitation.id,
+				intendedRole: schema.eventOrganizerInvitation.intendedRole,
+				invitedAt: schema.eventOrganizerInvitation.invitedAt,
 
-			event: {
-				id: schema.event.id,
-				title: schema.event.title,
-				requestDetails: schema.event.requestDetails,
-				expectedParticipants: schema.event.expectedParticipants,
-				createdAt: schema.event.createdAt,
-				startsAt: schema.event.startsAt,
-				endsAt: schema.event.endsAt,
-				parentEvent: jsonBuildObjectNullable(
-					{
-						id: parentEvent.id,
-						title: parentEvent.title,
-					},
-					parentEvent.id,
-				),
-				type: jsonBuildObject({
-					id: schema.eventType.id,
-					name: schema.eventType.name,
-					collaborationPolicy: schema.eventType.collaborationPolicy,
-					venuePolicy: schema.eventType.venuePolicy,
-				}),
-				category: jsonBuildObject({
-					id: schema.eventCategory.id,
-					name: schema.eventCategory.name,
-				}),
-				organizers: jsonAgg(
-					jsonBuildObject({
-						id: schema.eventOrganizer.id,
-						role: schema.eventOrganizer.role,
-						organization: jsonBuildObject({
-							id: schema.organization.id,
-							name: schema.organization.name,
+				event: {
+					id: schema.event.id,
+					title: schema.event.title,
+					requestDetails: schema.event.requestDetails,
+					expectedParticipants: schema.event.expectedParticipants,
+					createdAt: schema.event.createdAt,
+					startsAt: schema.event.startsAt,
+					endsAt: schema.event.endsAt,
+					parentEvent: jsonBuildObjectNullable(
+						{
+							id: parentEvent.id,
+							title: parentEvent.title,
+						},
+						parentEvent.id,
+					),
+					type: jsonBuildObject({
+						id: schema.eventType.id,
+						name: schema.eventType.name,
+						collaborationPolicy: schema.eventType.collaborationPolicy,
+						venuePolicy: schema.eventType.venuePolicy,
+					}),
+					category: jsonBuildObject({
+						id: schema.eventCategory.id,
+						name: schema.eventCategory.name,
+					}),
+					organizers: jsonAgg(
+						jsonBuildObject({
+							id: schema.eventOrganizer.id,
+							role: schema.eventOrganizer.role,
+							organization: jsonBuildObject({
+								id: schema.organization.id,
+								name: schema.organization.name,
+							}),
+						}),
+					),
+				},
+				sender: {
+					id: schema.user.id,
+					fullName: schema.user.fullName,
+					role: jsonBuildObject({
+						id: schema.role.id,
+						name: schema.role.name,
+					}),
+					organization: jsonBuildObject({
+						id: senderOrganization.id,
+						name: senderOrganization.name,
+						type: jsonBuildObject({
+							id: senderOrganizationType.id,
+							name: senderOrganizationType.name,
 						}),
 					}),
-				),
-			},
-			sender: {
-				id: schema.user.id,
-				fullName: schema.user.fullName,
-				role: jsonBuildObject({
-					id: schema.role.id,
-					name: schema.role.name,
-				}),
-				organization: jsonBuildObject({
-					id: senderOrganization.id,
-					name: senderOrganization.name,
+				},
+				recipientOrganization: {
+					id: recipientOrganization.id,
+					name: recipientOrganization.name,
 					type: jsonBuildObject({
-						id: senderOrganizationType.id,
-						name: senderOrganizationType.name,
+						id: recipientOrganizationType.id,
+						name: recipientOrganizationType.name,
 					}),
-				}),
-			},
-			recipientOrganization: {
-				id: recipientOrganization.id,
-				name: recipientOrganization.name,
-				type: jsonBuildObject({
-					id: recipientOrganizationType.id,
-					name: recipientOrganizationType.name,
-				}),
-			},
-		})
-		.from(schema.eventOrganizerInvitation)
-		.innerJoin(schema.event, eq(schema.event.id, schema.eventOrganizerInvitation.eventId))
-		.leftJoin(parentEvent, eq(parentEvent.id, schema.event.parentEventId))
-		.innerJoin(schema.eventType, eq(schema.eventType.id, schema.event.typeId))
-		.innerJoin(schema.eventCategory, eq(schema.eventCategory.id, schema.event.categoryId))
-		.leftJoin(
-			schema.eventOrganizer,
-			and(
-				eq(schema.eventOrganizer.eventId, schema.event.id),
-				isNull(schema.eventOrganizer.deletedAt),
-			),
-		)
-		.innerJoin(
-			schema.organization,
-			eq(schema.organization.id, schema.eventOrganizer.organizationId),
-		)
-		.innerJoin(
-			schema.userRole,
-			eq(schema.userRole.id, schema.eventOrganizerInvitation.invitedByUserId),
-		)
-		.innerJoin(schema.user, eq(schema.user.id, schema.userRole.userId))
-		.innerJoin(schema.role, eq(schema.role.id, schema.userRole.roleId))
-		.innerJoin(
-			senderOrganization,
-			eq(senderOrganization.id, schema.eventOrganizerInvitation.senderOrganizationId),
-		)
-		.innerJoin(
-			senderOrganizationType,
-			eq(senderOrganizationType.id, senderOrganization.organizationTypeId),
-		)
-		.innerJoin(
-			recipientOrganization,
-			eq(recipientOrganization.id, schema.eventOrganizerInvitation.recipientOrganizationId),
-		)
-		.innerJoin(
-			recipientOrganizationType,
-			eq(recipientOrganizationType.id, recipientOrganization.organizationTypeId),
-		)
-		.where(
-			and(
-				eq(schema.eventOrganizerInvitation.id, invitationId),
-				eq(schema.event.status, "draft"),
-				eq(schema.eventOrganizerInvitation.status, "pending"),
-				isNull(schema.eventOrganizerInvitation.deletedAt),
-			),
-		)
-		.groupBy(
-			schema.event.id,
-			schema.eventType.id,
-			schema.eventCategory.id,
-			schema.user.id,
-			schema.role.id,
-			schema.eventOrganizerInvitation.id,
-			senderOrganization.id,
-			senderOrganizationType.id,
-			recipientOrganization.id,
-			recipientOrganizationType.id,
-			parentEvent.id,
-		)
-		.limit(1);
+				},
+			})
+			.from(schema.eventOrganizerInvitation)
+			.innerJoin(schema.event, eq(schema.event.id, schema.eventOrganizerInvitation.eventId))
+			.leftJoin(parentEvent, eq(parentEvent.id, schema.event.parentEventId))
+			.innerJoin(schema.eventType, eq(schema.eventType.id, schema.event.typeId))
+			.innerJoin(schema.eventCategory, eq(schema.eventCategory.id, schema.event.categoryId))
+			.leftJoin(
+				schema.eventOrganizer,
+				and(
+					eq(schema.eventOrganizer.eventId, schema.event.id),
+					isNull(schema.eventOrganizer.deletedAt),
+				),
+			)
+			.innerJoin(
+				schema.organization,
+				eq(schema.organization.id, schema.eventOrganizer.organizationId),
+			)
+			.innerJoin(
+				schema.userRole,
+				eq(schema.userRole.id, schema.eventOrganizerInvitation.invitedByUserId),
+			)
+			.innerJoin(schema.user, eq(schema.user.id, schema.userRole.userId))
+			.innerJoin(schema.role, eq(schema.role.id, schema.userRole.roleId))
+			.innerJoin(
+				senderOrganization,
+				eq(senderOrganization.id, schema.eventOrganizerInvitation.senderOrganizationId),
+			)
+			.innerJoin(
+				senderOrganizationType,
+				eq(senderOrganizationType.id, senderOrganization.organizationTypeId),
+			)
+			.innerJoin(
+				recipientOrganization,
+				eq(recipientOrganization.id, schema.eventOrganizerInvitation.recipientOrganizationId),
+			)
+			.innerJoin(
+				recipientOrganizationType,
+				eq(recipientOrganizationType.id, recipientOrganization.organizationTypeId),
+			)
+			.where(
+				and(
+					eq(schema.eventOrganizerInvitation.id, invitationId),
+					eq(schema.event.status, "draft"),
+					eq(schema.eventOrganizerInvitation.status, "pending"),
+					isNull(schema.eventOrganizerInvitation.deletedAt),
+				),
+			)
+			.groupBy(
+				schema.event.id,
+				schema.eventType.id,
+				schema.eventCategory.id,
+				schema.user.id,
+				schema.role.id,
+				schema.eventOrganizerInvitation.id,
+				senderOrganization.id,
+				senderOrganizationType.id,
+				recipientOrganization.id,
+				recipientOrganizationType.id,
+				parentEvent.id,
+			)
+			.limit(1);
 
-	return invitation;
-});
+		return invitation;
+	},
+);
 
-export const findPendingInvitationByIdSimple = dbAction(async (invitationId: number) => {
-	const [invitation] = await db
-		.select({
-			id: schema.eventOrganizerInvitation.id,
-			status: schema.eventOrganizerInvitation.status,
-			eventId: schema.event.id,
-			senderOrganizationId: schema.eventOrganizerInvitation.senderOrganizationId,
-			recipientOrganizationId: schema.eventOrganizerInvitation.recipientOrganizationId,
-		})
-		.from(schema.eventOrganizerInvitation)
-		.innerJoin(schema.event, eq(schema.event.id, schema.eventOrganizerInvitation.eventId))
-		.where(
-			and(
-				eq(schema.eventOrganizerInvitation.id, invitationId),
-				eq(schema.event.status, "draft"),
-				eq(schema.eventOrganizerInvitation.status, "pending"),
-				isNull(schema.eventOrganizerInvitation.deletedAt),
-			),
-		)
-		.limit(1);
+export const findPendingInvitationByIdSimple = dbAction(
+	async (invitationId: id.EventOrganizerInvitation) => {
+		const [invitation] = await db
+			.select({
+				id: schema.eventOrganizerInvitation.id,
+				status: schema.eventOrganizerInvitation.status,
+				eventId: schema.event.id,
+				senderOrganizationId: schema.eventOrganizerInvitation.senderOrganizationId,
+				recipientOrganizationId: schema.eventOrganizerInvitation.recipientOrganizationId,
+			})
+			.from(schema.eventOrganizerInvitation)
+			.innerJoin(schema.event, eq(schema.event.id, schema.eventOrganizerInvitation.eventId))
+			.where(
+				and(
+					eq(schema.eventOrganizerInvitation.id, invitationId),
+					eq(schema.event.status, "draft"),
+					eq(schema.eventOrganizerInvitation.status, "pending"),
+					isNull(schema.eventOrganizerInvitation.deletedAt),
+				),
+			)
+			.limit(1);
 
-	return invitation;
-});
+		return invitation;
+	},
+);
 
 export const respondToInvitation = dbAction(
 	async (
-		eventId: number,
-		invitationId: number,
+		eventId: id.Event,
+		invitationId: id.EventOrganizerInvitation,
 		data: {
 			status: "accepted" | "rejected";
-			respondedByUserId: number;
-			recipientOrganizationId: number;
+			respondedByUserId: id.UserRole;
+			recipientOrganizationId: id.Organization;
 		},
 	) => {
 		await db.transaction(async (tx) => {

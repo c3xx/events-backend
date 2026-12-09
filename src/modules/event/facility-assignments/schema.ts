@@ -1,16 +1,20 @@
 import z from "zod";
-import { idLike } from "@/lib/helpers.js";
+import {
+	EventFacilityIdSchema,
+	FacilityIdSchema,
+	VenueAllotmentIdSchema,
+} from "@/lib/common-schema.js";
 
 export const assignEventFacilitySchema = z
 	.object({
-		facilityId: idLike("Invalid facility ID"),
-		venueAllotmentId: idLike("Invalid venue allotment ID").nullish(),
+		facilityId: FacilityIdSchema(),
+		venueAllotmentId: VenueAllotmentIdSchema().nullish(),
 	})
 	.strict();
 
 export const eventFacilityScopedSchema = z
 	.object({
-		eventFacilityId: idLike("Invalid facility assignment ID"),
+		eventFacilityId: EventFacilityIdSchema("Invalid facility assignment ID"),
 	})
 	.strict();
 

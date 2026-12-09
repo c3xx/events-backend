@@ -1,16 +1,16 @@
 import z from "zod";
-import { idLike } from "@/lib/helpers.js";
+import { EventOrganizerInvitationIdSchema, RoleIdSchema } from "@/lib/common-schema.js";
 import { eventScopedSchema } from "@/modules/event/schema.js";
 
 export const invitationItemScopedSchema = eventScopedSchema
 	.extend({
-		invitationId: idLike("Invalid invitation ID"),
+		invitationId: EventOrganizerInvitationIdSchema(),
 	})
 	.strict();
 
 export const revokeInvitationSchema = z
 	.object({
-		roleId: idLike("Invalid role ID"),
+		roleId: RoleIdSchema(),
 	})
 	.strict();
 

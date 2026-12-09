@@ -1,7 +1,7 @@
 import * as repository from "./repository.js";
 import type * as schemas from "./schema.js";
 
-export async function getEventTypeChildTypes(parentEventTypeId: number) {
+export async function getEventTypeChildTypes(parentEventTypeId: id.EventType) {
 	return await repository.getEventTypeChildTypes(parentEventTypeId);
 }
 

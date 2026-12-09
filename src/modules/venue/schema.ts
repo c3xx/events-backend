@@ -1,4 +1,5 @@
 import z from "zod";
+import { OrganizationIdSchema, VenueIdSchema, VenueTypeIdSchema } from "@/lib/common-schema.js";
 import { VENUE_ACCESS_LEVELS } from "@/lib/constants.js";
 
 export const createVenueSchema = z
@@ -8,13 +9,8 @@ export const createVenueSchema = z
 			.trim()
 			.nonempty({ error: "Name cannot be empty" })
 			.max(256, { error: "Name cannot exceed 256 characters" }),
-		venueTypeId: z.coerce
-			.number({ error: "Invalid venue type ID" })
-			.int({ error: "Invalid venue type ID" }),
-		organizationId: z.coerce
-			.number({ error: "Invalid organization ID" })
-			.int({ error: "Invalid organization ID" })
-			.nullish(), // note: never forget the power of nullish
+		venueTypeId: VenueTypeIdSchema(),
+		organizationId: OrganizationIdSchema().nullish(), // note: never forget the power of nullish
 		maxCapacity: z
 			.int({ error: "Invalid capacity" })
 			.positive({ error: "Capacity must be a positive integer" }),
@@ -45,7 +41,7 @@ export const createVenueSchema = z
 
 export const venueScopedSchema = z
 	.object({
-		id: z.coerce.number({ error: "Invalid venue ID" }).int({ error: "Invalid venue ID" }),
+		id: VenueIdSchema(),
 	})
 	.strict();
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { jsonAgg, jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
@@ -8,7 +8,7 @@ export const getCalendarEvents = dbAction(
 	async (data: {
 		startDate: string;
 		nextDays: number;
-		venueId?: number | undefined;
+		venueId?: id.Venue | null | undefined;
 		status: ("approved" | "pending")[];
 	}) => {
 		const parentEvent = alias(schema.event, "parent_event");
@@ -42,19 +42,23 @@ export const getCalendarEvents = dbAction(
 					name: schema.eventCategory.name,
 				}),
 				venueAllotments: jsonAgg(
-					jsonBuildObject({
-						id: schema.venueAllotment.id,
-						venue: jsonBuildObject({
-							id: schema.venue.id,
-							name: schema.venue.name,
-							type: jsonBuildObject({
-								id: schema.venueType.id,
-								name: schema.venueType.name,
+					jsonBuildObjectNullable(
+						{
+							id: schema.venueAllotment.id,
+							venue: jsonBuildObject({
+								id: schema.venue.id,
+								name: schema.venue.name,
+								type: jsonBuildObject({
+									id: schema.venueType.id,
+									name: schema.venueType.name,
+								}),
 							}),
-						}),
-						startsAt: schema.venueAllotment.startsAt,
-						endsAt: schema.venueAllotment.endsAt,
-					}),
+							startsAt: schema.venueAllotment.startsAt,
+							endsAt: schema.venueAllotment.endsAt,
+						},
+						schema.venueAllotment.id,
+					),
+					schema.venueAllotment.id,
 				),
 			})
 			.from(schema.event)
@@ -91,7 +95,7 @@ export const getCalendarEvents = dbAction(
 					isNull(schema.eventCategory.deletedAt),
 				),
 			)
-			.innerJoin(
+			.leftJoin(
 				schema.venueAllotment,
 				and(
 					data.venueId != null ? eq(schema.venueAllotment.venueId, data.venueId) : undefined,
@@ -99,14 +103,14 @@ export const getCalendarEvents = dbAction(
 					isNull(schema.venueAllotment.deletedAt),
 				),
 			)
-			.innerJoin(
+			.leftJoin(
 				schema.venue,
 				and(
 					eq(schema.venueAllotment.venueId, schema.venue.id),
 					isNull(schema.venueAllotment.deletedAt),
 				),
 			)
-			.innerJoin(
+			.leftJoin(
 				schema.venueType,
 				and(eq(schema.venue.venueTypeId, schema.venueType.id), isNull(schema.venueType.deletedAt)),
 			)
@@ -128,6 +132,7 @@ export const getCalendarEvents = dbAction(
 				schema.eventCategory.id,
 				hostOrganization.id,
 				hostOrganizationType.id,
-			);
+			)
+			.having(data.venueId != null ? sql<number>`count(${schema.venue.id}) > 0` : undefined);
 	},
 );

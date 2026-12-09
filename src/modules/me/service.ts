@@ -14,7 +14,7 @@ export async function getEventCreatableOrganizations(user: AuthenticatedUser) {
 	return await userRepository.getUserOrganizations(user.id, "event:manage");
 }
 
-export async function updateProfile(userId: number, input: schemas.UpdateProfileSchema) {
+export async function updateProfile(userId: id.User, input: schemas.UpdateProfileSchema) {
 	const result = await userRepository.updateUser(userId, { fullName: input.fullName });
 	if (result == null) throw new NotFoundError("User not found");
 }

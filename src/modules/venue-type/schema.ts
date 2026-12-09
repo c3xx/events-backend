@@ -1,4 +1,5 @@
 import z from "zod";
+import { VenueTypeIdSchema } from "@/lib/common-schema.js";
 
 export const createVenueTypeSchema = z
 	.object({
@@ -12,7 +13,7 @@ export const createVenueTypeSchema = z
 
 export const venueTypeScopedSchema = z
 	.object({
-		id: z.coerce.number({ error: "Invalid venue type ID" }).int({ error: "Invalid venue type ID" }),
+		id: VenueTypeIdSchema(),
 	})
 	.strict();
 

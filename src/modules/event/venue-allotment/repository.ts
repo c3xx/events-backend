@@ -4,9 +4,9 @@ import { dbAction, unreachable } from "@/lib/helpers.js";
 
 export const insertVenueAllotment = dbAction(
 	async (
-		eventId: number,
+		eventId: id.Event,
 		allotment: {
-			venueId: number;
+			venueId: id.Venue;
 			startsAt: string;
 			endsAt: string;
 		},
@@ -56,17 +56,19 @@ export const insertVenueAllotment = dbAction(
 	},
 );
 
-export const deleteVenueAllotment = dbAction(async (eventId: number, allotmentId: number) => {
-	const [deleted] = await db
-		.update(schema.venueAllotment)
-		.set({ deletedAt: sql`now()` })
-		.where(
-			and(
-				eq(schema.venueAllotment.id, allotmentId),
-				eq(schema.venueAllotment.eventId, eventId),
-				isNull(schema.venueAllotment.deletedAt),
-			),
-		)
-		.returning({ id: schema.venueAllotment.id });
-	return deleted;
-});
+export const deleteVenueAllotment = dbAction(
+	async (eventId: id.Event, allotmentId: id.VenueAllotment) => {
+		const [deleted] = await db
+			.update(schema.venueAllotment)
+			.set({ deletedAt: sql`now()` })
+			.where(
+				and(
+					eq(schema.venueAllotment.id, allotmentId),
+					eq(schema.venueAllotment.eventId, eventId),
+					isNull(schema.venueAllotment.deletedAt),
+				),
+			)
+			.returning({ id: schema.venueAllotment.id });
+		return deleted;
+	},
+);

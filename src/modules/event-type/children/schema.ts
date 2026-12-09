@@ -1,11 +1,10 @@
 import z from "zod";
+import { EventTypeIdSchema } from "@/lib/common-schema.js";
 
 export const allowedParentParamsSchema = z
 	.object({
-		id: z.coerce.number({ error: "Invalid event type ID" }).int({ error: "Invalid event type ID" }),
-		childId: z.coerce
-			.number({ error: "Invalid child event type ID" })
-			.int({ error: "Invalid child event type ID" }),
+		id: EventTypeIdSchema(),
+		childId: EventTypeIdSchema("Invalid child event type ID"),
 	})
 	.strict();
 

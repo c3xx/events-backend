@@ -1,7 +1,7 @@
 import * as repository from "./repository.js";
 import type * as schemas from "./schema.js";
 
-export async function getOrganizationTypeChildTypes(organizationTypeId: number) {
+export async function getOrganizationTypeChildTypes(organizationTypeId: id.OrganizationType) {
 	return await repository.getOrganizationTypeChildrenTypes(organizationTypeId);
 }
 

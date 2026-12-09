@@ -34,7 +34,7 @@ export const createEventType = dbAction(
 		name: string;
 		venuePolicy: EventTypeVenuePolicy;
 		collaborationPolicy: EventTypeCollaborationPolicy;
-		workflowTemplateId: number;
+		workflowTemplateId: id.WorkflowTemplate;
 	}) => {
 		const [inserted] = await db
 			.insert(schema.eventType)
@@ -52,7 +52,7 @@ export const createEventType = dbAction(
 	},
 );
 
-export const getEventType = dbAction(async (eventTypeId: number) => {
+export const getEventType = dbAction(async (eventTypeId: id.EventType) => {
 	const [eventType] = await db
 		.select({
 			id: schema.eventType.id,
@@ -61,7 +61,7 @@ export const getEventType = dbAction(async (eventTypeId: number) => {
 			venuePolicy: schema.eventType.venuePolicy,
 			collaborationPolicy: schema.eventType.collaborationPolicy,
 			workflowTemplate: sql<{
-				id: number;
+				id: id.WorkflowTemplate;
 				name: string;
 			}>`json_build_object('id', ${schema.workflowTemplate.id},'name', ${schema.workflowTemplate.name})`.as(
 				"workflowTemplate",
@@ -80,7 +80,7 @@ export const getEventType = dbAction(async (eventTypeId: number) => {
 	return eventType;
 });
 
-export const deleteEventType = dbAction(async (id: number) => {
+export const deleteEventType = dbAction(async (id: id.EventType) => {
 	const result = await db
 		.update(schema.eventType)
 		.set({ deletedAt: sql`NOW()` })

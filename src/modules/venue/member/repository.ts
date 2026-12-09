@@ -4,9 +4,9 @@ import { dbAction } from "@/lib/helpers.js";
 
 export const getVenueMembers = dbAction(
 	async (
-		managedEntityId: number,
+		managedEntityId: id.ManagedEntity,
 		filters: {
-			userId?: number;
+			userId?: id.User;
 		},
 	) => {
 		const userFilterClauses: SQL[] = [];
@@ -57,7 +57,7 @@ export const getVenueMembers = dbAction(
 );
 
 export const assignVenueMemberRoles = dbAction(
-	async (data: { managedEntityId: number; userId: number; roleIds: number[] }) => {
+	async (data: { managedEntityId: id.ManagedEntity; userId: id.User; roleIds: id.Role[] }) => {
 		return await db.transaction(async (tx) => {
 			const userRoles = await tx
 				.select({
@@ -74,8 +74,8 @@ export const assignVenueMemberRoles = dbAction(
 				);
 
 			const newRoleIds = new Set(data.roleIds);
-			const roleIdToId = new Map<number, number>();
-			const toBeDeletedPks: number[] = [];
+			const roleIdToId = new Map<id.Role, id.UserRole>();
+			const toBeDeletedPks: id.UserRole[] = [];
 
 			for (const userRole of userRoles) {
 				if (newRoleIds.has(userRole.roleId)) {
@@ -115,13 +115,13 @@ export const assignVenueMemberRoles = dbAction(
 
 			return data.roleIds
 				.map((roleId) => ({ id: roleIdToId.get(roleId), roleId }))
-				.filter((entry): entry is { id: number; roleId: number } => entry.id != null);
+				.filter((entry): entry is { id: id.UserRole; roleId: id.Role } => entry.id != null);
 		});
 	},
 );
 
 export const deleteVenueMember = dbAction(
-	async (data: { managedEntityId: number; userId: number }) => {
+	async (data: { managedEntityId: id.ManagedEntity; userId: id.User }) => {
 		return await db
 			.update(schema.userRole)
 			.set({ deletedAt: sql`now()` })

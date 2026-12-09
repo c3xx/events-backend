@@ -27,7 +27,7 @@ export const findMany = dbAction(async () => {
 		.where(isNull(schema.workflowTemplate.deletedAt));
 });
 
-export const findById = dbAction(async (id: number) => {
+export const findById = dbAction(async (id: id.WorkflowTemplate) => {
 	return await db.query.workflowTemplate.findFirst({
 		where: and(eq(schema.workflowTemplate.id, id), isNull(schema.workflowTemplate.deletedAt)),
 		columns: {
@@ -59,7 +59,7 @@ export const findById = dbAction(async (id: number) => {
 									scope: sql<{
 										// note: null intentionally not handled because, critical system change
 										type: ManagedEntityType;
-										kindId: number;
+										kindId: id.OrganizationType | id.VenueType | id.FacilityType;
 										kindName: string;
 									}>`case
 										when ${schema.role.managedEntityType} = 'organization'
@@ -89,7 +89,7 @@ export const findById = dbAction(async (id: number) => {
 	});
 });
 
-export const findByIdWithRoles = dbAction(async (id: number) => {
+export const findByIdWithRoles = dbAction(async (id: id.WorkflowTemplate) => {
 	return db.query.workflowTemplate.findFirst({
 		where: and(eq(schema.workflowTemplate.id, id), isNull(schema.workflowTemplate.deletedAt)),
 		columns: {

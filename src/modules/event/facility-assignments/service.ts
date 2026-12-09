@@ -92,7 +92,7 @@ export async function assignEventFacility(
 export async function unassignEventFacility(
 	user: AuthenticatedUser,
 	event: EventScope["event"],
-	facilityAssignmentId: number,
+	facilityAssignmentId: id.EventFacility,
 ) {
 	if (event.status !== "draft") throw new BadRequestError("Only draft events can be modified");
 

@@ -1,13 +1,14 @@
+import { FacilityIdSchema } from "@/lib/common-schema.js";
 import { NotFoundError } from "@/lib/errors.js";
-import { idLike, scopedParamHandler } from "@/lib/helpers.js";
+import { scopedParamHandler } from "@/lib/helpers.js";
 import * as facilityRepository from "@/modules/facility/repository.js";
 
 export type FacilityScope = {
 	facility: {
-		id: number;
+		id: id.Facility;
 		name: string;
 		type: {
-			id: number;
+			id: id.FacilityType;
 			name: string;
 		};
 		association: FacilityAssociationMethod;
@@ -15,13 +16,13 @@ export type FacilityScope = {
 		workflowParticipationPolicy: FacilityWorkflowParticipationPolicy;
 		isAvailable: boolean;
 		providers: {
-			id: number;
+			id: id.FacilityProvider;
 			scope: {
 				type: FacilityProviderEntityType;
-				id: number;
+				id: id.Organization | id.Venue;
 				name: string;
 				kind: {
-					id: number;
+					id: id.OrganizationType | id.VenueType;
 					name: string;
 				};
 			};
@@ -29,11 +30,11 @@ export type FacilityScope = {
 	};
 };
 
-export const facilityIdParamHandler = scopedParamHandler<FacilityScope, number>(
-	idLike("Invalid facility ID"),
-	async (_req, res, _next, eventId) => {
+export const facilityIdParamHandler = scopedParamHandler<FacilityScope, id.Facility>(
+	FacilityIdSchema(),
+	async (_req, res, _next, facilityId) => {
 		// const user = getAuthenticatedUser(req);
-		const facility = await facilityRepository.findFacilityById(eventId);
+		const facility = await facilityRepository.findFacilityById(facilityId);
 		if (facility == null) throw new NotFoundError("Could not find the facility");
 		// todo:
 		// const organizationIds = facility.organizers.map((org) => org.organization.id);

@@ -4,11 +4,11 @@ import { dbAction, unreachable } from "@/lib/helpers.js";
 
 export const insert = dbAction(
 	async (
-		templateId: number,
+		templateId: id.WorkflowTemplate,
 		data: {
 			name: string;
-			previousStepId: number | null | undefined;
-			templateInitialStepId: number | null;
+			previousStepId: id.WorkflowTemplateStep | null | undefined;
+			templateInitialStepId: id.WorkflowTemplateStep | null;
 		},
 	) => {
 		const inserted = await db.transaction(async (tx) => {
@@ -103,35 +103,36 @@ export const insert = dbAction(
 // 		);
 // });
 
-export const findById = dbAction(async (templateId: number, stepId: number) => {
-	return await db.query.workflowTemplateStep.findFirst({
-		where: and(
-			eq(schema.workflowTemplateStep.templateId, templateId),
-			eq(schema.workflowTemplateStep.id, stepId),
-			isNull(schema.workflowTemplateStep.deletedAt),
-		),
-		columns: {
-			id: true,
-			name: true,
-			nextStepId: true,
-		},
-		with: {
-			stepRoles: {
-				where: isNull(schema.workflowTemplateStepRole.deletedAt),
-				columns: { targetGroupApprovalCriteria: true },
-				with: {
-					role: {
-						columns: {
-							id: true,
-							name: true,
-						},
-						extras: {
-							scope: sql<{
-								// note: null intentionally not handled because, critical system change
-								type: ManagedEntityType;
-								kindId: number;
-								kindName: string;
-							}>`case
+export const findById = dbAction(
+	async (templateId: id.WorkflowTemplate, stepId: id.WorkflowTemplateStep) => {
+		return await db.query.workflowTemplateStep.findFirst({
+			where: and(
+				eq(schema.workflowTemplateStep.templateId, templateId),
+				eq(schema.workflowTemplateStep.id, stepId),
+				isNull(schema.workflowTemplateStep.deletedAt),
+			),
+			columns: {
+				id: true,
+				name: true,
+				nextStepId: true,
+			},
+			with: {
+				stepRoles: {
+					where: isNull(schema.workflowTemplateStepRole.deletedAt),
+					columns: { targetGroupApprovalCriteria: true },
+					with: {
+						role: {
+							columns: {
+								id: true,
+								name: true,
+							},
+							extras: {
+								scope: sql<{
+									// note: null intentionally not handled because, critical system change
+									type: ManagedEntityType;
+									kindId: id.OrganizationType | id.VenueType | id.FacilityType;
+									kindName: string;
+								}>`case
 								when ${schema.role.managedEntityType} = 'organization'
 								then (
 									select json_build_object('type', ${schema.role.managedEntityType}, 'kindId', ot.id, 'kindName', ot.name)
@@ -149,10 +150,11 @@ export const findById = dbAction(async (templateId: number, stepId: number) => {
 								)
 								else null
 							end`.as("scope"),
+							},
 						},
 					},
 				},
 			},
-		},
-	});
-});
+		});
+	},
+);

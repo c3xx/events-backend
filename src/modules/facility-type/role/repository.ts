@@ -2,7 +2,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
 
-export const getFacilityTypeRoles = dbAction(async (facilityTypeId: number) => {
+export const getFacilityTypeRoles = dbAction(async (facilityTypeId: id.FacilityType) => {
 	return await db
 		.select({
 			id: schema.role.id,
@@ -21,7 +21,7 @@ export const getFacilityTypeRoles = dbAction(async (facilityTypeId: number) => {
 
 export const createFacilityTypeRole = dbAction(
 	async (
-		facilityTypeId: number,
+		facilityTypeId: id.FacilityType,
 		data: {
 			name: string;
 		},

@@ -9,7 +9,7 @@ export const addFacilityProvider: ScopedApiRequestHandler<
 		id: number;
 	}
 > = async (req, res) => {
-	const body = schemas.addFacilityProviderSchema.parse(req.body);
+	const body = schemas.addFacilityProvidersSchema.parse(req.body);
 	const result = await service.addFacilityProvider(res.locals.facility, body);
 	return ok(res, result);
 };

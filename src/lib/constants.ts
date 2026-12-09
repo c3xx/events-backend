@@ -23,6 +23,7 @@ export const USER_TYPES = ["admin", "end_user"] as const;
 export const PASSWORD_TOKEN_TYPES = ["set_password", "reset_password"] as const;
 export const MANAGED_ENTITY_TYPES = ["organization", "venue", "facility"] as const;
 export const VENUE_ACCESS_LEVELS = ["public", "private"] as const;
+export const PERMISSION_TYPES = ["user", "managed_entity_authority"] as const;
 export const FACILITY_PROVIDER_ENTITY_TYPES = ["organization", "venue"] as const;
 export const FACILITY_OVERLAP_POLICIES = ["shared", "exclusive"] as const;
 export const FACILITY_WORKFLOW_PARTICIPATION_POLICIES = ["include", "exclude"] as const;
@@ -67,67 +68,104 @@ export const WORKFLOW_INSTANCE_STEP_ASSIGNMENT_STATUS = [
 ] as const;
 export const WORKFLOW_TARGET_GROUP_APPROVAL_CRITERIA = ["all", "any"] as const;
 
+// todo: consider splitting system vs. managed entity scoped.
 // note: keep it sorted like the schema:
-export const PERMISSION = {
+export const USER_PERMISSIONS = {
 	facility: {
-		create: "Create facility",
+		create: { description: "Create facility" },
 	},
 	organization: {
-		create: "Create organizations",
+		create: { description: "Create organizations" },
 		// get_members: "Get organization members", // todo: think hmmm
-		add_member: "Add users to organizations", // todo: rename to manage_members
+		add_member: { description: "Add users to organizations" }, // todo: rename to manage_members
 	},
 	organization_type: {
-		create: "Create organization types",
-		modify_hierarchy: "Modify hierarchy of organization types",
-		create_role: "Create roles under organization types",
+		create: { description: "Create organization types" },
+		modify_hierarchy: { description: "Modify hierarchy of organization types" },
+		create_role: { description: "Create roles under organization types" },
 	},
 	role: {
-		modify_permissions: "Modify permissions of roles",
+		modify_permissions: { description: "Modify permissions of roles" },
 	},
 	user: {
-		create: "Create users",
+		create: { description: "Create users" },
 	},
 	venue: {
-		create: "Create venues",
-		add_member: "Add users to organizations", // todo: rename to manage_members
-		modify_facilities: "Modify facilities of venues",
+		create: { description: "Create venues" },
+		add_member: { description: "Add users to venues" }, // todo: rename to manage_members
+		modify_facilities: { description: "Modify facilities of venues" },
 	},
 	venue_type: {
-		create: "Create venue types",
-		create_role: "Create roles under venue types",
+		create: { description: "Create venue types" },
+		create_role: { description: "Create roles under venue types" },
 	},
 	event_type: {
-		create: "Create event types",
-		delete: "Delete event types",
-		modify_hierarchy: "Modify hierarchy of event types",
+		create: { description: "Create event types" },
+		delete: { description: "Delete event types" },
+		modify_hierarchy: { description: "Modify hierarchy of event types" },
 	},
 	event_category: {
-		create: "Create event categories",
+		create: { description: "Create event categories" },
 	},
 	event: {
-		manage: "Manage events",
-		view_own: "View own organization's events of all statuses",
+		manage: { description: "Manage events" }, // todo: split into, create, modify, cancel
+		view_own: { description: "View own organization's events of all statuses" },
 	},
 	event_organizer_invitation: {
-		respond: "Accept or reject an organizer invitation",
+		respond: { description: "Accept or reject an organizer invitation" },
 	},
-} as const;
+	authority_organization: {
+		view_organization_events: {
+			description:
+				"View events of a target organization, on which this organization has authority on",
+		},
+		cancel_organization_events: {
+			description:
+				"Cancel events of a target organization, on which this organization has authority on",
+		},
+	},
+} satisfies PermissionSet<SimplePermissionSetOptions>;
 
-export const PERMISSION_SCOPES = Object.keys(PERMISSION) as PermissionScope[];
+export const AUTHORITY_PERMISSIONS = {
+	event: {
+		view: {
+			subject: "organization",
+			holder: "organization",
+			description: "View events hosted by the organization who is subjected to the authority",
+		},
+		cancel: {
+			subject: "organization",
+			holder: "organization",
+			description: "Cancel events hosted by the organization who is subjected to the authority",
+		},
+	},
+	venue: {
+		request: {
+			subject: "venue",
+			holder: "organization",
+			description: "Request the venue which is subjected to the authority of the organization",
+		},
+	},
+} satisfies PermissionSet<AuthorityPermissionSetOptions>;
 
-export const FLATTENED_PERMISSIONS = Object.fromEntries(
-	Object.entries(PERMISSION).flatMap(([scope, permissions]) => {
-		return flattenPermissions(scope as PermissionScope, permissions);
-	}),
-) as Record<PermissionCode, string>;
+export const FLATTENED_USER_PERMISSIONS: FlattenedPermissionSet<
+	UserPermissionCode,
+	SimplePermissionSetOptions
+> = flattenPermissionSet(USER_PERMISSIONS);
 
-function flattenPermissions<T extends keyof typeof PERMISSION>(
-	scope: T,
-	actions: (typeof PERMISSION)[T],
-): [string, string][] {
-	return Object.entries(actions).map(([action, description]) => [
-		`${scope}:${action}`,
-		description,
-	]);
+export const FLATTENED_AUTHORITY_PERMISSIONS: FlattenedPermissionSet<
+	AuthorityPermissionCode,
+	AuthorityPermissionSetOptions
+> = flattenPermissionSet(AUTHORITY_PERMISSIONS);
+
+function flattenPermissionSet<
+	PC extends string,
+	O extends { description: string },
+	T extends PermissionSet<O>,
+>(permissionSet: T): Record<PC, O> {
+	return Object.fromEntries(
+		Object.entries(permissionSet).flatMap(([scope, actions]) =>
+			Object.entries(actions).map(([action, description]) => [`${scope}:${action}`, description]),
+		),
+	) as Record<PC, O>;
 }

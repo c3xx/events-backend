@@ -3,7 +3,7 @@ import { db, schema } from "@/db/index.js";
 import { dbAction } from "@/lib/helpers.js";
 
 export const findAssignmentsForRoles = dbAction(
-	async (roleIds: number[], managedEntityIds: number[]) => {
+	async (roleIds: id.Role[], managedEntityIds: id.ManagedEntity[]) => {
 		if (!roleIds.length || !managedEntityIds.length) {
 			return [];
 		}

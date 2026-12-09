@@ -1,10 +1,10 @@
 import z from "zod";
-import { idLike } from "@/lib/helpers.js";
+import { EventIdSchema, WorkflowInstanceStepAssignmentIdSchema } from "@/lib/common-schema.js";
 
 export const respondToAssignmentsSchema = z
 	.object({
 		assignmentIds: z
-			.array(idLike("Invalid assignment ID"))
+			.array(WorkflowInstanceStepAssignmentIdSchema())
 			.nonempty({ error: "Expected at least one assignment ID" }),
 		decision: z.enum(["approved", "denied"], {
 			error: "Decision must be either approved or denied",
@@ -15,7 +15,7 @@ export const respondToAssignmentsSchema = z
 
 export const eventParamsSchema = z
 	.object({
-		eventId: idLike("Invalid event ID"),
+		eventId: EventIdSchema(),
 	})
 	.strict();
 

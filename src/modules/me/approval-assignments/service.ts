@@ -11,7 +11,7 @@ export async function getPendingApprovalEvents(user: AuthenticatedUser) {
 	return await repository.findPendingEventsForUser(user.id);
 }
 
-export async function getEventWithAssignments(user: AuthenticatedUser, eventId: number) {
+export async function getEventWithAssignments(user: AuthenticatedUser, eventId: id.Event) {
 	const event = await eventRepository.findEventById(eventId);
 	if (event == null) throw new NotFoundError("Event not found");
 
@@ -38,7 +38,7 @@ export async function getEventWithAssignments(user: AuthenticatedUser, eventId: 
 
 export async function respondToAssignments(
 	user: AuthenticatedUser,
-	eventId: number,
+	eventId: id.Event,
 	body: RespondToAssignmentsSchema,
 ) {
 	if (body.decision === "denied" && (!body.remarks || body.remarks.trim() === ""))

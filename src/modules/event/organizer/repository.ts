@@ -2,7 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
 
-export const getEventOrganizers = dbAction(async (eventId: number) => {
+export const getEventOrganizers = dbAction(async (eventId: id.Event) => {
 	return await db.query.eventOrganizer.findMany({
 		where: and(isNull(schema.eventOrganizer.deletedAt), eq(schema.eventOrganizer.eventId, eventId)),
 		columns: {
@@ -21,7 +21,11 @@ export const getEventOrganizers = dbAction(async (eventId: number) => {
 });
 
 export const insertEventOrganizer = dbAction(
-	async (data: { eventId: number; organizationId: number; role: EventOrganizerRole }) => {
+	async (data: {
+		eventId: id.Event;
+		organizationId: id.Organization;
+		role: EventOrganizerRole;
+	}) => {
 		const [inserted] = await db.insert(schema.eventOrganizer).values(data).returning({
 			id: schema.eventOrganizer.id,
 			role: schema.eventOrganizer.role,
@@ -32,7 +36,7 @@ export const insertEventOrganizer = dbAction(
 	},
 );
 
-export const removeEventOrganizer = dbAction(async (organizerId: number) => {
+export const removeEventOrganizer = dbAction(async (organizerId: id.EventOrganizer) => {
 	await db
 		.update(schema.eventOrganizer)
 		.set({ deletedAt: new Date().toISOString() })

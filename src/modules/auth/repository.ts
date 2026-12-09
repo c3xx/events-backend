@@ -25,7 +25,7 @@ export const findPasswordToken = dbAction(async (tokenHash: string) => {
 });
 
 export const applyPasswordChange = dbAction(
-	async (params: { userId: number; tokenId: number; newPasswordHash: string }) => {
+	async (params: { userId: id.User; tokenId: id.UserPasswordToken; newPasswordHash: string }) => {
 		await db.transaction(async (tx) => {
 			await tx
 				.update(schema.user)
@@ -45,7 +45,7 @@ export const applyPasswordChange = dbAction(
 	},
 );
 
-export const invalidateActiveTokensForUser = dbAction(async (userId: number) => {
+export const invalidateActiveTokensForUser = dbAction(async (userId: id.User) => {
 	await db
 		.update(schema.userPasswordToken)
 		.set({ usedAt: sql`now()` })
@@ -56,7 +56,7 @@ export const invalidateActiveTokensForUser = dbAction(async (userId: number) => 
 
 export const insertPasswordToken = dbAction(
 	async (params: {
-		userId: number;
+		userId: id.User;
 		tokenHash: string;
 		type: "set_password" | "reset_password";
 	}) => {

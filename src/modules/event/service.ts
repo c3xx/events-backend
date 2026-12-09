@@ -7,6 +7,7 @@ import * as permissionRepository from "@/modules/permission/repository.js";
 import * as roleRepository from "@/modules/role/repository.js";
 import * as userRepository from "@/modules/user/repository.js";
 import * as workflowTemplateRepository from "@/modules/workflow-template/repository.js";
+import * as authorityRepository from "@/repositories/managed-entity-authority.js";
 import * as repository from "./repository.js";
 import type * as schemas from "./schema.js";
 import type { EventScope } from "./scopes.js";
@@ -114,16 +115,16 @@ export async function getEvents(user: AuthenticatedUser, filter: schemas.GetEven
 }
 
 type InstanceInsertData = {
-	eventId: number;
-	submittedBy: number;
+	eventId: id.Event;
+	submittedBy: id.UserRole;
 	steps: {
 		name: string;
 		roles: {
-			roleId: number;
+			roleId: id.Role;
 			targetGroupApprovalCriteria: WorkflowTargetGroupApprovalCriteria;
 			targetGroups: {
-				managedEntityId: number;
-				userRoleIds: number[];
+				managedEntityId: id.ManagedEntity;
+				userRoleIds: id.UserRole[];
 			}[];
 		}[];
 	}[];
@@ -218,9 +219,9 @@ export async function submitEvent(user: AuthenticatedUser, event: EventScope["ev
 		await workflowInstanceRepository.findAncestorOrganizationManagedEntities(allOrganizationIds); // all responsible organizations + their ancestors
 
 	const allManagedEntities: {
-		managedEntityId: number;
+		managedEntityId: id.ManagedEntity;
 		managedEntityType: ManagedEntityType;
-		typeRefId: number;
+		typeRefId: id.OrganizationType | id.VenueType | id.FacilityType;
 	}[] = [
 		...orgManagedEntities,
 		...venues.map((v) => ({
@@ -242,7 +243,7 @@ export async function submitEvent(user: AuthenticatedUser, event: EventScope["ev
 
 	const assignments = await roleRepository.findAssignmentsForRoles(roleIds, allManagedEntityIds); // Find the userRole of all roles in the related managed entities
 
-	const entitiesByTypeAndKind = new Map<string, number[]>();
+	const entitiesByTypeAndKind = new Map<string, id.ManagedEntity[]>();
 	// create a map for storing (enityType,typeRef)=>managedEnitityIds[]
 	// e.g (Organization, club)=>[CodingClub, CSI]
 
@@ -258,7 +259,7 @@ export async function submitEvent(user: AuthenticatedUser, event: EventScope["ev
 		managedEntityIds.push(entity.managedEntityId);
 	}
 
-	const assignmentMap = new Map<string, number[]>();
+	const assignmentMap = new Map<string, id.UserRole[]>();
 	//create a map for storing (roleId,enityId)=>userRoleIds[]
 	// e.g (clubHead, CodingClub)=>[userRole A,userRole B]
 	for (const assignment of assignments) {
@@ -346,27 +347,48 @@ export async function getParentableEvents(
 		[parentableFor.organizationId],
 		"event:manage",
 	);
-	if (!hasPermission) {
-		throw new ForbiddenError("You don't have permission to view this");
-	}
+	if (!hasPermission) throw new ForbiddenError("You don't have permission to view this");
 
 	return repository.findParentableEvents(parentableFor);
 }
 
-export async function discardDraftEvent(user: AuthenticatedUser, event: EventScope["event"]) {
+export async function getVenueCandidates(user: AuthenticatedUser, event: EventScope["event"]) {
 	const host = event.organizers.find((o) => o.role === "host");
-	if (!host) {
-		throw new NotFoundError("Host organizer not found");
-	}
+	if (host == null) throw new NotFoundError("Host organizer not found");
 
-	const hasPermission = await permissionRepository.hasPermissionInManagedEntity(
+	const hasDirectPermission = await permissionRepository.hasPermissionInManagedEntity(
 		user,
 		"organization",
 		[host.organization.id],
 		"event:manage",
 	);
-	if (!hasPermission) {
-		throw new ForbiddenError("You do not have any required permission for this");
+	if (!hasDirectPermission)
+		throw new ForbiddenError("You don't have permission to manage this event");
+
+	const associatedOrganizationIds = event.organizers
+		.filter((organizer) => organizer.role === "host" || organizer.role === "co_host")
+		.map((organizer) => organizer.organization.id);
+
+	// todo: include reasons as to why the venue cannot be chosen. already
+	// booked in the same event, take time as input and say its booked on that
+	// day or something. make conflict TYPE + REASON.
+	return await repository.findVenueCandidates({
+		organizationIds: associatedOrganizationIds,
+	});
+}
+
+export async function discardDraftEvent(user: AuthenticatedUser, event: EventScope["event"]) {
+	const host = event.organizers.find((o) => o.role === "host");
+	if (host == null) throw new NotFoundError("Host organizer not found");
+
+	const hasDirectPermission = await permissionRepository.hasPermissionInManagedEntity(
+		user,
+		"organization",
+		[host.organization.id],
+		"event:manage",
+	);
+	if (!hasDirectPermission) {
+		throw new ForbiddenError("You do not have the permission to discard this draft event");
 	}
 
 	if (event.status !== "draft") {
@@ -376,20 +398,50 @@ export async function discardDraftEvent(user: AuthenticatedUser, event: EventSco
 	await repository.discardDraftEvent(event.id);
 }
 
+// todo: mj pillai cancels ACM's event in behalf of CGPU or ACM? must provide a input for that.
 export async function cancelApprovedEvent(user: AuthenticatedUser, event: EventScope["event"]) {
 	const host = event.organizers.find((o) => o.role === "host");
-	if (!host) {
+	if (host == null) {
 		throw new NotFoundError("Host organizer not found");
 	}
 
-	const hasPermission = await permissionRepository.hasPermissionInManagedEntity(
+	// todo: should exrtact this into some function that resolves the permission
+	const hasDirectPermission = await permissionRepository.hasPermissionInManagedEntity(
 		user,
 		"organization",
 		[host.organization.id],
-		"event:manage",
+		"event:manage", // todo: separate to event:cancel
 	);
-	if (!hasPermission) {
-		throw new ForbiddenError("You do not have any required permission for this");
+	if (!hasDirectPermission) {
+		// that's the fast fail, now check for any authoritative rights. find
+		// authority holding organizations of the host organization with the
+		// permission to cancel.
+
+		const err = new ForbiddenError("You do not have the permission to cancel this event");
+
+		// todo: could probably merge both findAllAuthorityHolders() +
+		// hasPermissionInManagedEntity() as a single repository function to
+		// make the queries faster.
+		const authorityHoldingOrganizations = await authorityRepository.findAllAuthorityHolders(
+			{
+				subjectType: "organization",
+				subjectRefId: host.organization.id,
+			},
+			{
+				holderScopes: [{ type: "organization" }],
+				withPermissions: ["event:cancel"],
+			},
+		);
+		if (authorityHoldingOrganizations.length === 0) throw err;
+
+		// okay, there is at least one authority holding organization. but, do i have the permission in it?
+		const canExerciseAuthority = await permissionRepository.hasPermissionInManagedEntity(
+			user,
+			"organization",
+			authorityHoldingOrganizations.map(({ scope }) => scope.id),
+			"authority_organization:cancel_organization_events",
+		);
+		if (!canExerciseAuthority) throw err;
 	}
 
 	if (event.status !== "approved") {

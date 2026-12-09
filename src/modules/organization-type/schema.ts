@@ -1,4 +1,5 @@
 import z from "zod";
+import { OrganizationTypeIdSchema } from "@/lib/common-schema.js";
 
 export const createOrganizationTypeSchema = z
 	.object({
@@ -12,9 +13,7 @@ export const createOrganizationTypeSchema = z
 
 export const organizationTypeScopedSchema = z
 	.object({
-		id: z.coerce
-			.number({ error: "Invalid organization type ID" })
-			.int({ error: "Invalid organization type ID" }),
+		id: OrganizationTypeIdSchema(),
 	})
 	.strict();
 
