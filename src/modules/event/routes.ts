@@ -16,7 +16,7 @@ router.post("/", controller.createEvent);
 
 router.param("eventId", eventIdParamHandler);
 
-router.get("/:eventId/child", controller.getChildEvents);
+router.get("/:eventId/child-events", controller.getChildEvents);
 router.get("/:eventId", controller.getEvent);
 router.patch("/:eventId", controller.updateEvent);
 router.post("/:eventId/submit", controller.submitEvent);
