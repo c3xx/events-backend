@@ -54,6 +54,7 @@ export const getEvent: ScopedApiRequestHandler<
 			name: string;
 			collaborationPolicy: EventTypeCollaborationPolicy;
 			venuePolicy: EventTypeVenuePolicy;
+			parentable: boolean;
 		};
 		category: { id: number; name: string };
 		parentEvent: { id: number; title: string } | null;

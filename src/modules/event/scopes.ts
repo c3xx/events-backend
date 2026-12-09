@@ -21,6 +21,7 @@ export type EventScope = {
 			name: string;
 			collaborationPolicy: EventTypeCollaborationPolicy;
 			venuePolicy: EventTypeVenuePolicy;
+			parentable: boolean;
 		};
 		category: {
 			id: id.EventCategory;
