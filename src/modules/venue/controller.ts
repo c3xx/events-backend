@@ -103,9 +103,6 @@ export const getVenueAllottedEvents: ScopedApiRequestHandler<
 	}[]
 > = async (req, res) => {
 	const query = schemas.getVenueAllottedEventsSchema.parse(req.query);
-	const result = await service.getVenueAllottedEvents(
-		res.locals.venue.id,
-		query,
-	);
+	const result = await service.getVenueAllottedEvents(res.locals.venue.id, query);
 	return ok(res, result);
 };

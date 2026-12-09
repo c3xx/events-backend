@@ -1,10 +1,6 @@
 import { and, eq, exists, gt, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import {
-	jsonAggDistinct,
-	jsonBuildObject,
-	jsonBuildObjectNullable,
-} from "@/db/helpers.js";
+import { jsonAggDistinct, jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
 
@@ -107,10 +103,7 @@ export const findVenueById = dbAction(async (venueId: id.Venue) => {
 		)
 		.innerJoin(
 			schema.venueType,
-			and(
-				eq(schema.venue.venueTypeId, schema.venueType.id),
-				isNull(schema.venueType.deletedAt),
-			),
+			and(eq(schema.venue.venueTypeId, schema.venueType.id), isNull(schema.venueType.deletedAt)),
 		)
 		.leftJoin(
 			schema.organization,
@@ -142,12 +135,7 @@ export const findVenueById = dbAction(async (venueId: id.Venue) => {
 			),
 		)
 		.where(and(eq(schema.venue.id, venueId), isNull(schema.venue.deletedAt)))
-		.groupBy(
-			schema.venue.id,
-			schema.venueType.id,
-			schema.organization.id,
-			schema.managedEntity.id,
-		)
+		.groupBy(schema.venue.id, schema.venueType.id, schema.organization.id, schema.managedEntity.id)
 		.limit(1);
 
 	return venue;
@@ -234,10 +222,7 @@ export const findVenueAllottedEvents = dbAction(
 			.from(schema.event)
 			.innerJoin(
 				schema.eventType,
-				and(
-					eq(schema.event.typeId, schema.eventType.id),
-					isNull(schema.eventType.deletedAt),
-				),
+				and(eq(schema.event.typeId, schema.eventType.id), isNull(schema.eventType.deletedAt)),
 			)
 			.innerJoin(
 				schema.eventCategory,
@@ -248,10 +233,7 @@ export const findVenueAllottedEvents = dbAction(
 			)
 			.leftJoin(
 				parentEvent,
-				and(
-					eq(schema.event.parentEventId, parentEvent.id),
-					isNull(parentEvent.deletedAt),
-				),
+				and(eq(schema.event.parentEventId, parentEvent.id), isNull(parentEvent.deletedAt)),
 			)
 			.innerJoin(
 				schema.eventOrganizer,
@@ -271,14 +253,9 @@ export const findVenueAllottedEvents = dbAction(
 				schema.venueAllotment,
 				and(
 					eq(schema.venueAllotment.eventId, schema.event.id),
+					eq(schema.venueAllotment.venueId, data.venueId),
 					isNull(schema.venueAllotment.deletedAt),
-				),
-			)
-			.innerJoin(
-				schema.venue,
-				and(
-					eq(schema.venueAllotment.venueId, schema.venue.id),
-					isNull(schema.venue.deletedAt),
+					data.filter === "upcoming" ? gt(schema.venueAllotment.endsAt, sql`now()`) : undefined,
 				),
 			)
 			.leftJoin(
@@ -303,58 +280,23 @@ export const findVenueAllottedEvents = dbAction(
 					isNull(schema.facilityType.deletedAt),
 				),
 			)
-			.where(
-				and(
-					exists(
-						db
-							.select({ val: sql`1` })
-							.from(schema.venueAllotment)
-							.where(
-								and(
-									eq(schema.venueAllotment.eventId, schema.event.id),
-									eq(schema.venueAllotment.venueId, data.venueId),
-									data.filter === "upcoming"
-										? gt(schema.venueAllotment.endsAt, sql`now()`)
-										: undefined,
-									isNull(schema.venueAllotment.deletedAt),
-								),
-							),
-					),
-					isNull(schema.event.deletedAt),
-				),
-			)
-			.groupBy(
-				schema.event.id,
-				schema.eventType.id,
-				schema.eventCategory.id,
-				parentEvent.id,
-			)
+			.where(isNull(schema.event.deletedAt))
+			.groupBy(schema.event.id, schema.eventType.id, schema.eventCategory.id, parentEvent.id)
 			.orderBy(schema.event.startsAt);
 
 		return events.map(({ facilityAssignments, ...event }) => {
-			const grouped = new Map<
-				id.VenueAllotment,
-				{
-					id: id.EventFacility;
-					venueAllotmentId: id.VenueAllotment | null;
-					facility: {
-						id: id.Facility;
-						name: string;
-						type: {
-							id: id.FacilityType;
-							name: string;
-						};
-					};
-				}[]
-			>();
+			const grouped = new Map<id.VenueAllotment, typeof facilityAssignments>();
 
 			for (const assignment of facilityAssignments) {
 				if (assignment.venueAllotmentId == null) continue;
-				const existing = grouped.get(assignment.venueAllotmentId);
+
+				const allotmentId = assignment.venueAllotmentId;
+				const existing = grouped.get(allotmentId);
+
 				if (existing) {
 					existing.push(assignment);
 				} else {
-					grouped.set(assignment.venueAllotmentId, [assignment]);
+					grouped.set(allotmentId, [assignment]);
 				}
 			}
 
