@@ -59,3 +59,13 @@ export async function getVenue(venue: VenueScope["venue"]) {
 		venueTypeId: venue.venueTypeId,
 	};
 }
+
+export async function getVenueAllottedEvents(
+	venueId: id.Venue,
+	query: schemas.GetVenueAllottedEventsSchema,
+) {
+	return await repository.findVenueAllottedEvents({
+		venueId,
+		filter: query.filter,
+	});
+}

@@ -1,4 +1,5 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { jsonAggDistinct, jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
 import { dbAction, unreachable } from "@/lib/helpers.js";
@@ -155,3 +156,157 @@ export const findVenueManagedEntity = dbAction(async (venueId: id.Venue) => {
 
 	return relatedManagedEntity;
 });
+
+export const findVenueAllottedEvents = dbAction(
+	async (data: { venueId: id.Venue; filter: "all" | "upcoming" }) => {
+		const parentEvent = alias(schema.event, "parent_event");
+
+		const events = await db
+			.select({
+				id: schema.event.id,
+				title: schema.event.title,
+				expectedParticipants: schema.event.expectedParticipants,
+				status: schema.event.status,
+				startsAt: schema.event.startsAt,
+				endsAt: schema.event.endsAt,
+				type: jsonBuildObject({
+					id: schema.eventType.id,
+					name: schema.eventType.name,
+				}),
+				category: jsonBuildObject({
+					id: schema.eventCategory.id,
+					name: schema.eventCategory.name,
+				}),
+				parentEvent: jsonBuildObjectNullable(
+					{
+						id: parentEvent.id,
+						title: parentEvent.title,
+					},
+					parentEvent.id,
+				),
+				organizers: jsonAggDistinct(
+					jsonBuildObject({
+						id: schema.eventOrganizer.id,
+						role: schema.eventOrganizer.role,
+						organization: jsonBuildObject({
+							id: schema.organization.id,
+							name: schema.organization.name,
+						}),
+					}),
+					schema.eventOrganizer.id,
+				),
+				venueAllotments: jsonAggDistinct(
+					jsonBuildObject({
+						id: schema.venueAllotment.id,
+						startsAt: schema.venueAllotment.startsAt,
+						endsAt: schema.venueAllotment.endsAt,
+					}),
+					schema.venueAllotment.id,
+				),
+				facilityAssignments: jsonAggDistinct(
+					jsonBuildObject({
+						id: schema.eventFacility.id,
+						venueAllotmentId: schema.eventFacility.venueAllotmentId,
+						facility: jsonBuildObject({
+							id: schema.facility.id,
+							name: schema.facility.name,
+							type: jsonBuildObject({
+								id: schema.facilityType.id,
+								name: schema.facilityType.name,
+							}),
+						}),
+					}),
+					schema.eventFacility.id,
+				),
+			})
+			.from(schema.event)
+			.innerJoin(
+				schema.eventType,
+				and(eq(schema.event.typeId, schema.eventType.id), isNull(schema.eventType.deletedAt)),
+			)
+			.innerJoin(
+				schema.eventCategory,
+				and(
+					eq(schema.event.categoryId, schema.eventCategory.id),
+					isNull(schema.eventCategory.deletedAt),
+				),
+			)
+			.leftJoin(
+				parentEvent,
+				and(eq(schema.event.parentEventId, parentEvent.id), isNull(parentEvent.deletedAt)),
+			)
+			.innerJoin(
+				schema.eventOrganizer,
+				and(
+					eq(schema.event.id, schema.eventOrganizer.eventId),
+					isNull(schema.eventOrganizer.deletedAt),
+				),
+			)
+			.innerJoin(
+				schema.organization,
+				and(
+					eq(schema.eventOrganizer.organizationId, schema.organization.id),
+					isNull(schema.organization.deletedAt),
+				),
+			)
+			.innerJoin(
+				schema.venueAllotment,
+				and(
+					eq(schema.venueAllotment.eventId, schema.event.id),
+					eq(schema.venueAllotment.venueId, data.venueId),
+					isNull(schema.venueAllotment.deletedAt),
+					data.filter === "upcoming" ? gt(schema.venueAllotment.endsAt, sql`now()`) : undefined,
+				),
+			)
+			.leftJoin(
+				schema.eventFacility,
+				and(
+					eq(schema.eventFacility.eventId, schema.event.id),
+					eq(schema.eventFacility.venueAllotmentId, schema.venueAllotment.id),
+					isNull(schema.eventFacility.deletedAt),
+				),
+			)
+			.leftJoin(
+				schema.facility,
+				and(
+					eq(schema.eventFacility.facilityId, schema.facility.id),
+					isNull(schema.facility.deletedAt),
+				),
+			)
+			.leftJoin(
+				schema.facilityType,
+				and(
+					eq(schema.facilityType.id, schema.facility.typeId),
+					isNull(schema.facilityType.deletedAt),
+				),
+			)
+			.where(and(eq(schema.event.status, "approved"), isNull(schema.event.deletedAt)))
+			.groupBy(schema.event.id, schema.eventType.id, schema.eventCategory.id, parentEvent.id)
+			.orderBy(schema.event.startsAt);
+
+		return events.map(({ facilityAssignments, ...event }) => {
+			const grouped = new Map<id.VenueAllotment, typeof facilityAssignments>();
+
+			for (const assignment of facilityAssignments) {
+				if (assignment.venueAllotmentId == null) continue;
+
+				const allotmentId = assignment.venueAllotmentId;
+				const existing = grouped.get(allotmentId);
+
+				if (existing) {
+					existing.push(assignment);
+				} else {
+					grouped.set(allotmentId, [assignment]);
+				}
+			}
+
+			return {
+				...event,
+				venueAllotments: event.venueAllotments.map((venueAllotment) => ({
+					...venueAllotment,
+					facilities: grouped.get(venueAllotment.id) ?? [],
+				})),
+			};
+		});
+	},
+);
