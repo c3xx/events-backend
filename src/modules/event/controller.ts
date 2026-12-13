@@ -54,6 +54,7 @@ export const getEvent: ScopedApiRequestHandler<
 			name: string;
 			collaborationPolicy: EventTypeCollaborationPolicy;
 			venuePolicy: EventTypeVenuePolicy;
+			parentable: boolean;
 		};
 		category: { id: number; name: string };
 		parentEvent: { id: number; title: string } | null;
@@ -176,4 +177,31 @@ export const cancelEvent: ScopedApiRequestHandler<EventScope, true> = async (req
 	const user = getAuthenticatedUser(req);
 	await service.cancelApprovedEvent(user, res.locals.event);
 	return ok(res, true);
+};
+
+export const getChildEvents: ScopedApiRequestHandler<
+	EventScope,
+	{
+		id: id.Event;
+		title: string;
+		type: { id: id.EventType; name: string };
+		category: { id: id.EventCategory; name: string };
+		status: EventStatus;
+		startsAt: string;
+		endsAt: string;
+		organizers: {
+			id: id.Organization;
+			name: string;
+		}[];
+		venueAllotments: {
+			id: id.VenueAllotment;
+			venue: {
+				id: id.Venue;
+				name: string;
+			};
+		}[];
+	}[]
+> = async (_req, res) => {
+	const result = await service.getChildEvents(res.locals.event.id);
+	return ok(res, result);
 };

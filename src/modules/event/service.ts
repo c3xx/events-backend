@@ -434,3 +434,7 @@ export async function cancelApprovedEvent(user: AuthenticatedUser, event: EventS
 		throw new NotFoundError("Event not found");
 	}
 }
+
+export async function getChildEvents(event: id.Event) {
+	return await repository.findChildEvents(event);
+}

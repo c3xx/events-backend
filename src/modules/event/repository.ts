@@ -167,6 +167,12 @@ export const findEventById = dbAction(async (eventId: id.Event) => {
 				name: schema.eventType.name,
 				collaborationPolicy: schema.eventType.collaborationPolicy,
 				venuePolicy: schema.eventType.venuePolicy,
+				parentable: sql<boolean>`${exists(
+					db
+						.select({ value: sql`1` })
+						.from(schema.eventTypeAllowedParent)
+						.where(eq(schema.eventTypeAllowedParent.parentTypeId, schema.eventType.id)),
+				)}`,
 			}),
 			category: jsonBuildObject({
 				id: schema.eventCategory.id,
@@ -585,3 +591,69 @@ export const findVenueCandidates = dbAction(
 		return venueCandidates;
 	},
 );
+
+export const findChildEvents = dbAction(async (parentEventId: id.Event) => {
+	return await db
+		.select({
+			id: schema.event.id,
+			title: schema.event.title,
+			status: schema.event.status,
+			startsAt: schema.event.startsAt,
+			endsAt: schema.event.endsAt,
+			type: jsonBuildObject({
+				id: schema.eventType.id,
+				name: schema.eventType.name,
+			}),
+			category: jsonBuildObject({
+				id: schema.eventCategory.id,
+				name: schema.eventCategory.name,
+			}),
+			organizers: jsonAggDistinct(
+				jsonBuildObject({
+					id: schema.organization.id,
+					name: schema.organization.name,
+				}),
+			),
+			venueAllotments: jsonAggDistinct(
+				jsonBuildObject({
+					id: schema.venueAllotment.id,
+					venue: jsonBuildObject({
+						id: schema.venue.id,
+						name: schema.venue.name,
+					}),
+				}),
+			),
+		})
+		.from(schema.event)
+		.innerJoin(
+			schema.eventType,
+			and(eq(schema.event.typeId, schema.eventType.id), isNull(schema.eventType.deletedAt)),
+		)
+		.innerJoin(
+			schema.eventCategory,
+			and(
+				eq(schema.event.categoryId, schema.eventCategory.id),
+				isNull(schema.eventCategory.deletedAt),
+			),
+		)
+		.innerJoin(
+			schema.eventOrganizer,
+			and(
+				eq(schema.event.id, schema.eventOrganizer.eventId),
+				isNull(schema.eventOrganizer.deletedAt),
+			),
+		)
+		.innerJoin(
+			schema.organization,
+			and(
+				eq(schema.eventOrganizer.organizationId, schema.organization.id),
+				isNull(schema.organization.deletedAt),
+			),
+		)
+		.innerJoin(schema.venueAllotment, eq(schema.venueAllotment.eventId, schema.event.id))
+		.innerJoin(schema.venue, eq(schema.venue.id, schema.venueAllotment.venueId))
+		.where(and(eq(schema.event.parentEventId, parentEventId), isNull(schema.event.deletedAt)))
+
+		.orderBy(schema.event.startsAt)
+		.groupBy(schema.event.id, schema.eventType.id, schema.eventCategory.id);
+});
