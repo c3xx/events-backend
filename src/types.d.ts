@@ -334,3 +334,9 @@ declare global {
 		}[];
 	};
 }
+
+export type DashboardStatistic = {
+	key: "approvedEvents" | "pendingEventApprovals";
+	label: string;
+	value: number;
+};

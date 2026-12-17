@@ -8,6 +8,7 @@ import {
 	type GetUpcomingEventsQuerySchema,
 } from "./schema.js";
 import { getVisibility } from "./visibility.js";
+import type { DashboardStatistic } from "@/types.js";
 
 type Visibility = repository.Visibility;
 
@@ -52,17 +53,30 @@ export async function getDashboard(user: AuthenticatedUser) {
 
 	const [pendingEvents, approvedEvents, pendingReports, pendingEventApprovals] = await Promise.all([
 		canViewPendingEvents ? getPendingEvents(visibility) : null,
-		canViewEvents ? repository.countApprovedEvents(visibility) : 0,
+		canViewEvents ? repository.countApprovedEvents(visibility) : null,
 		canViewEvents ? repository.findPendingReports(visibility) : null,
 		approvalAssignmentsRepository.countPendingEventsForUser(user.id),
 	]);
 
-	return {
-		statistics:
-			canViewEvents || pendingEventApprovals > 0 ? { approvedEvents, pendingEventApprovals } : null,
-		pendingEvents,
-		pendingReports,
-	};
+	const statistics: DashboardStatistic[] = [];
+
+	if (approvedEvents !== null) {
+		statistics.push({
+			key: "approvedEvents",
+			label: "Approved Events",
+			value: approvedEvents,
+		});
+	}
+
+	if (canViewEvents || pendingEventApprovals > 0) {
+		statistics.push({
+			key: "pendingEventApprovals",
+			label: "Pending Approvals",
+			value: pendingEventApprovals,
+		});
+	}
+
+	return { statistics, pendingEvents, pendingReports };
 }
 
 export async function getUpcomingEvents(

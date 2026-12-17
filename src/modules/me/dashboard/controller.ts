@@ -1,12 +1,10 @@
 import { getAuthenticatedUser, ok } from "@/lib/helpers.js";
 import * as schemas from "./schema.js";
 import * as service from "./service.js";
+import type { DashboardStatistic } from "@/types.js";
 
 export const getDashboard: ApiRequestHandler<{
-	statistics: {
-		approvedEvents: number;
-		pendingEventApprovals: number;
-	} | null;
+	statistics: DashboardStatistic[];
 
 	pendingEvents:
 		| {
