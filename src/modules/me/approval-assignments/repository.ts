@@ -1,8 +1,47 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db/index.js";
 import { dbAction } from "@/lib/helpers.js";
 import { resolveStep } from "@/modules/event/workflow-instance/progression.js";
+import { latestWorkflowInstanceIdOf } from "@/modules/event/workflow-instance/repository.js";
+
+export const hasAssignmentInLatestWorkflow = (userId: id.User) =>
+	exists(
+		db
+			.select({ val: sql`1` })
+			.from(schema.workflowInstanceStepAssignment)
+			.innerJoin(
+				schema.userRole,
+				eq(schema.workflowInstanceStepAssignment.userRoleId, schema.userRole.id),
+			)
+			.innerJoin(
+				schema.workflowInstanceStepTargetGroup,
+				eq(
+					schema.workflowInstanceStepAssignment.targetGroupId,
+					schema.workflowInstanceStepTargetGroup.id,
+				),
+			)
+			.innerJoin(
+				schema.workflowInstanceStepRole,
+				eq(schema.workflowInstanceStepTargetGroup.stepRoleId, schema.workflowInstanceStepRole.id),
+			)
+			.innerJoin(
+				schema.workflowInstanceStep,
+				eq(schema.workflowInstanceStepRole.stepId, schema.workflowInstanceStep.id),
+			)
+			.where(
+				and(
+					eq(schema.workflowInstanceStep.instanceId, latestWorkflowInstanceIdOf(schema.event.id)),
+					eq(schema.userRole.userId, userId),
+					eq(schema.userRole.isActive, true),
+					isNull(schema.userRole.deletedAt),
+					isNull(schema.workflowInstanceStepAssignment.deletedAt),
+					isNull(schema.workflowInstanceStepTargetGroup.deletedAt),
+					isNull(schema.workflowInstanceStepRole.deletedAt),
+					isNull(schema.workflowInstanceStep.deletedAt),
+				),
+			),
+	);
 
 // Find all events that requires approval from the user
 export const findPendingEventsForUser = dbAction(async (userId: id.User) => {
@@ -96,6 +135,65 @@ export const findPendingEventsForUser = dbAction(async (userId: id.User) => {
 			),
 		)
 		.groupBy(schema.event.id, schema.eventType.id, schema.eventCategory.id, parentEvent.id);
+});
+
+export const countPendingEventsForUser = dbAction(async (userId: id.User) => {
+	const [row] = await db
+		.select({ count: sql<number>`count(distinct ${schema.event.id})::integer` })
+		.from(schema.workflowInstanceStepAssignment)
+		.innerJoin(
+			schema.userRole,
+			eq(schema.workflowInstanceStepAssignment.userRoleId, schema.userRole.id),
+		)
+		.innerJoin(
+			schema.workflowInstanceStepTargetGroup,
+			eq(
+				schema.workflowInstanceStepAssignment.targetGroupId,
+				schema.workflowInstanceStepTargetGroup.id,
+			),
+		)
+		.innerJoin(
+			schema.workflowInstanceStepRole,
+			eq(schema.workflowInstanceStepTargetGroup.stepRoleId, schema.workflowInstanceStepRole.id),
+		)
+		.innerJoin(
+			schema.workflowInstanceStep,
+			eq(schema.workflowInstanceStepRole.stepId, schema.workflowInstanceStep.id),
+		)
+		.innerJoin(
+			schema.workflowInstance,
+			eq(schema.workflowInstanceStep.instanceId, schema.workflowInstance.id),
+		)
+		.innerJoin(schema.event, eq(schema.workflowInstance.eventId, schema.event.id))
+		.innerJoin(
+			schema.eventOrganizer,
+			and(
+				eq(schema.eventOrganizer.eventId, schema.event.id),
+				isNull(schema.eventOrganizer.deletedAt),
+			),
+		)
+		.innerJoin(
+			schema.organization,
+			and(
+				eq(schema.organization.id, schema.eventOrganizer.organizationId),
+				isNull(schema.organization.deletedAt),
+			),
+		)
+		.where(
+			and(
+				eq(schema.userRole.userId, userId),
+				eq(schema.workflowInstanceStepAssignment.status, "pending"),
+				eq(schema.workflowInstanceStep.status, "active"),
+				eq(schema.workflowInstance.status, "active"),
+				eq(schema.userRole.isActive, true),
+				isNull(schema.userRole.deletedAt),
+				isNull(schema.workflowInstanceStep.deletedAt),
+				isNull(schema.workflowInstanceStepAssignment.deletedAt),
+				isNull(schema.workflowInstance.deletedAt),
+				isNull(schema.event.deletedAt),
+			),
+		);
+	return row?.count ?? 0;
 });
 
 export const findEventByIdSimple = dbAction(async (eventId: id.Event) => {
