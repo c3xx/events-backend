@@ -1,144 +1,186 @@
+import { db } from "@/db/index.js";
 import { sendEmail } from "@/lib/email/index.js";
 import {
+	getInvitationReceivedContent,
+	getInvitationRespondedContent,
+} from "@/lib/email/invitation-email-templates.js";
+import {
 	getStepActivatedContent,
-	getStepTransitionContent,
 	getWorkflowApprovedContent,
 	getWorkflowDeniedContent,
 	getWorkflowSubmittedContent,
 } from "@/lib/email/workflow-email-templates.js";
 import { env } from "@/lib/env.js";
+import { InternalError } from "@/lib/errors.js";
+import type { ResolvedNotificationRecipient } from "./repository.js";
 import * as repository from "./repository.js";
+import { resolveNotificationRecipients } from "./resolver.js";
+import { notificationPayloadSchemas } from "./schema.js";
 
-const APPROVALS_URL = `${env.FRONTEND_ORIGIN}/approvals`;
+const APPROVALS_URL = `${env.FRONTEND_ORIGIN}/approvals`; //to be confirmed
+const INVITATIONS_URL = `${env.FRONTEND_ORIGIN}/invitations`; //to be confirmed
 
-/**
- * O1 — Notify organizers when the event is submitted.
- * Includes the name of the first step that is now active.
- */
-export async function sendWorkflowSubmittedNotification(
-	eventId: number,
-	eventTitle: string,
-	firstStepName: string,
-	startsAt: string,
-	endsAt: string,
-) {
-	const recipients = await repository.findOrganizerEmails(eventId);
-	if (recipients.length === 0) return;
+type NotificationPayload = {
+	[K in keyof NotificationPayloadMap]: { type: K; data: NotificationPayloadMap[K] };
+}[keyof NotificationPayloadMap];
 
-	await sendEmail({
-		to: recipients.map((r) => r.email),
-		subject: `Event Submitted for Approval — ${eventTitle}`,
-		html: getWorkflowSubmittedContent(eventTitle, firstStepName, startsAt, endsAt),
-	}).catch((err) => {
-		console.error("[workflow-notification] Failed to send workflow submitted email:", err);
-	});
-}
+export type CreateNotificationInput = NotificationPayload & {
+	scopeType: NotificationScope;
+	scopeId: number;
+	channels: readonly NotificationChannel[];
+	expiresAt?: string | null | undefined;
+};
 
-/**
- * F1 — Notify each pending approver on a newly activated step.
- * Each approver gets a separate email detailing their specific role and scope.
- */
-export async function sendStepActivatedNotification(
-	stepId: number,
-	eventTitle: string,
-	stepName: string,
-	startsAt: string,
-	endsAt: string,
-) {
-	const recipients = await repository.findPendingApproverEmailsForStep(stepId);
-	if (recipients.length === 0) return;
+export type CreateNotificationResult = {
+	notification: {
+		id: id.Notification;
+		type: NotificationType;
+		data: NotificationData;
+		scopeType: NotificationScope;
+		scopeId: number;
+		expiresAt: string | null;
+		createdAt: string;
+	} | null;
+	recipientCount: number;
+	sendEmail?: () => Promise<void>;
+};
 
-	await Promise.all(
-		recipients.map((recipient) =>
-			sendEmail({
-				to: [recipient.email],
-				subject: `Approval Required — ${eventTitle} (${stepName})`,
+function getNotificationEmail(
+	{ type, data: payload }: NotificationPayload,
+	recipient: ResolvedNotificationRecipient,
+): {
+	subject: string;
+	html: string;
+} {
+	switch (type) {
+		case "invitation.received": {
+			return {
+				subject: `Co-Host Invitation — ${payload.eventName}`,
+				html: getInvitationReceivedContent(payload, INVITATIONS_URL),
+			};
+		}
+		case "invitation.responded": {
+			const eventUrl = `${env.FRONTEND_ORIGIN}/events/${payload.eventId}`;
+			return {
+				subject: `Co-Host Invitation ${payload.response === "accepted" ? "Accepted" : "Rejected"} — ${payload.eventName}`,
+				html: getInvitationRespondedContent(payload, eventUrl),
+			};
+		}
+		case "workflow.approval_assigned": {
+			return {
+				subject: `Approval Required — ${payload.eventName} (${payload.stepName})`,
 				html: getStepActivatedContent(
-					eventTitle,
-					stepName,
+					payload.eventName,
+					payload.stepName,
 					recipient.roleName,
-					recipient.scopeName ?? "your organization",
-					startsAt,
-					endsAt,
+					recipient.scopeName,
 					APPROVALS_URL,
 				),
-			}).catch((err) => {
-				console.error(
-					`[workflow-notification] Failed to send step activated email to ${recipient.email}:`,
-					err,
-				);
-			}),
-		),
-	);
+			};
+		}
+		case "workflow.submitted": {
+			return {
+				subject: `Event Submitted for Approval - ${payload.eventName}`,
+				html: getWorkflowSubmittedContent(
+					payload.eventName,
+					payload.stepName,
+					payload.startsAt,
+					payload.endsAt,
+				),
+			};
+		}
+		case "workflow.step_completed":
+			throw new InternalError("Stage completion is in-app only");
+		case "workflow.rejected": {
+			return {
+				subject: `Event Approval Rejected — ${payload.eventName}`,
+				html: getWorkflowDeniedContent(payload.eventName, payload.stepName, payload.remarks),
+			};
+		}
+		case "workflow.approved": {
+			return {
+				subject: `Event Approved — ${payload.eventName}`,
+				html: getWorkflowApprovedContent(payload.eventName),
+			};
+		}
+	}
 }
 
-/**
- * O2 + F1 — Notify organizers when Stage N clears and Stage N+1 begins,
- * AND notify Stage N+1's approvers in a single step.
- */
-export async function sendStepTransitionNotification(
-	eventId: number,
-	eventTitle: string,
-	clearedStepName: string,
-	nextStepName: string,
-	nextStepId: number,
-	startsAt: string,
-	endsAt: string,
+async function dispatchNotificationEmails(
+	notification: NotificationPayload,
+	recipients: ResolvedNotificationRecipient[],
 ) {
-	// 1. Notify organizers of transition (O2)
-	const organizers = await repository.findOrganizerEmails(eventId);
-	if (organizers.length > 0) {
-		await sendEmail({
-			to: organizers.map((r) => r.email),
-			subject: `Stage Approved — ${eventTitle}`,
-			html: getStepTransitionContent(eventTitle, clearedStepName, nextStepName),
-		}).catch((err) => {
-			console.error("[workflow-notification] Failed to send step transition email:", err);
-		});
+	try {
+		const [recipient] = recipients;
+		if (!recipient) return;
+		const message = getNotificationEmail(notification, recipient);
+		await sendEmail({ to: recipients.map((recipient) => recipient.email), ...message });
+	} catch (error) {
+		console.error("[notification] Failed to send email", notification.type, error);
+	}
+}
+
+// With an external transaction, the caller awaits result.sendEmail?.() after commit.
+export async function createNotification(
+	input: CreateNotificationInput,
+	tx?: DbTransaction,
+): Promise<CreateNotificationResult> {
+	const payload = {
+		type: input.type,
+		data: notificationPayloadSchemas[input.type].parse(input.data),
+	} as NotificationPayload;
+
+	const sendMail = input.channels.includes("email");
+	const inApp = input.channels.includes("in_app");
+	if (payload.type === "workflow.submitted" && inApp)
+		throw new InternalError("Workflow submission is email only");
+	if (payload.type === "workflow.step_completed" && sendMail)
+		throw new InternalError("Stage completion is in-app only");
+	if (!sendMail && !inApp) {
+		return { notification: null, recipientCount: 0 };
 	}
 
-	// 2. Notify next step approvers (F1 for next step)
-	await sendStepActivatedNotification(nextStepId, eventTitle, nextStepName, startsAt, endsAt);
-}
+	const executeInTransaction = async (tx: DbTransaction) => {
+		const recipients = await resolveNotificationRecipients(
+			input.type,
+			payload.data,
+			input.scopeType,
+			input.scopeId,
+			tx,
+		);
 
-/**
- * O3 — Notify organizers when the workflow is fully approved through all stages.
- */
-export async function sendWorkflowApprovedNotification(
-	eventId: number,
-	eventTitle: string,
-	startsAt: string,
-	endsAt: string,
-) {
-	const recipients = await repository.findOrganizerEmails(eventId);
-	if (recipients.length === 0) return;
+		if (recipients.length === 0 || !inApp || payload.type === "workflow.submitted") {
+			return { notification: null, recipients };
+		}
 
-	await sendEmail({
-		to: recipients.map((r) => r.email),
-		subject: `Event Approved — ${eventTitle}`,
-		html: getWorkflowApprovedContent(eventTitle, startsAt, endsAt),
-	}).catch((err) => {
-		console.error("[workflow-notification] Failed to send workflow approved email:", err);
-	});
-}
+		const createdNotification = await repository.insertNotification(
+			{
+				type: payload.type,
+				data: payload.data,
+				scopeType: input.scopeType,
+				scopeId: input.scopeId,
+				expiresAt: input.expiresAt ?? null,
+			},
+			tx,
+		);
 
-/**
- * O4 — Notify organizers when the event approval is rejected at any stage.
- */
-export async function sendWorkflowDeniedNotification(
-	eventId: number,
-	eventTitle: string,
-	stepName: string,
-	remarks: string | null,
-) {
-	const recipients = await repository.findOrganizerEmails(eventId);
-	if (recipients.length === 0) return;
+		await repository.insertNotificationUserStates(
+			createdNotification.id,
+			recipients.map((r) => r.userId),
+			tx,
+		);
 
-	await sendEmail({
-		to: recipients.map((r) => r.email),
-		subject: `Event Approval Rejected — ${eventTitle}`,
-		html: getWorkflowDeniedContent(eventTitle, stepName, remarks),
-	}).catch((err) => {
-		console.error("[workflow-notification] Failed to send workflow denied email:", err);
-	});
+		return { notification: createdNotification, recipients };
+	};
+
+	const { notification, recipients } = tx
+		? await executeInTransaction(tx)
+		: await db.transaction(executeInTransaction);
+	const result = { notification, recipientCount: recipients.length };
+	if (!sendMail || recipients.length === 0) return result;
+
+	const deliver = () => dispatchNotificationEmails(payload, recipients);
+	if (tx) return { ...result, sendEmail: deliver };
+	await deliver();
+	return result;
 }

@@ -5,6 +5,7 @@ import {
 	boolean,
 	index,
 	integer,
+	jsonb,
 	pgEnum,
 	pgTable,
 	primaryKey,
@@ -27,6 +28,8 @@ import {
 	FACILITY_WORKFLOW_PARTICIPATION_POLICIES,
 	INSTITUTION_DOMAIN,
 	MANAGED_ENTITY_TYPES,
+	NOTIFICATION_SCOPES,
+	NOTIFICATION_TYPES,
 	PASSWORD_TOKEN_TYPES,
 	PERMISSION_TYPES,
 	USER_TYPES,
@@ -93,6 +96,8 @@ export const workflowTargetGroupApprovalCriteriaEnum = pgEnum(
 	"workflow_target_group_approval_criteria",
 	WORKFLOW_TARGET_GROUP_APPROVAL_CRITERIA,
 );
+export const notificationScopeTypeEnum = pgEnum("notification_scope_type", NOTIFICATION_SCOPES);
+export const notificationTypeEnum = pgEnum("notification_type", NOTIFICATION_TYPES);
 
 // === Tables
 export const managedEntity = pgTable(
@@ -138,6 +143,7 @@ export const userRelations = relations(user, (r) => ({
 	roles: r.many(userRole),
 	passwordTokens: r.many(userPasswordToken),
 	createdEvents: r.many(event),
+	notifications: r.many(notificationUserState),
 }));
 
 export const role = pgTable(
@@ -1200,6 +1206,61 @@ export const workflowInstanceStepAssignmentRelations = relations(
 		}),
 	}),
 );
+
+// NOTIFICATIONS
+
+export const notification = pgTable(
+	"notification",
+	{
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.Notification>(),
+		type: notificationTypeEnum().notNull(),
+		data: jsonb().$type<NotificationData>().notNull(),
+		scopeType: notificationScopeTypeEnum().notNull(),
+		scopeId: bigint({ mode: "number" }).notNull(),
+		expiresAt: timestamp({ mode: "string", withTimezone: true }),
+		...fields("common"),
+	},
+	(t) => [index().on(t.scopeType, t.scopeId), index().on(t.type, t.scopeType, t.scopeId)],
+);
+
+export const notificationRelations = relations(notification, (r) => ({
+	userStates: r.many(notificationUserState),
+}));
+
+export const notificationUserState = pgTable(
+	"notification_user_state",
+	{
+		id: bigint({ mode: "number" })
+			.primaryKey()
+			.generatedAlwaysAsIdentity()
+			.$type<id.NotificationUserState>(),
+		notificationId: bigint({ mode: "number" })
+			.references(() => notification.id, { onDelete: "cascade" })
+			.notNull()
+			.$type<id.Notification>(),
+		userId: bigint({ mode: "number" })
+			.references(() => user.id, { onDelete: "cascade" })
+			.notNull()
+			.$type<id.User>(),
+		readAt: timestamp({ mode: "string", withTimezone: true }),
+		...fields("common"),
+	},
+	(t) => [uniqueIndex().on(t.notificationId, t.userId), index().on(t.userId, t.readAt)],
+);
+
+export const notificationUserStateRelations = relations(notificationUserState, (r) => ({
+	notification: r.one(notification, {
+		fields: [notificationUserState.notificationId],
+		references: [notification.id],
+	}),
+	user: r.one(user, {
+		fields: [notificationUserState.userId],
+		references: [user.id],
+	}),
+}));
 
 // === Helpers
 type PgStringTimestamp = ReturnType<typeof timestamp<"string">>;

@@ -68,6 +68,18 @@ export const WORKFLOW_INSTANCE_STEP_ASSIGNMENT_STATUS = [
 ] as const;
 export const WORKFLOW_TARGET_GROUP_APPROVAL_CRITERIA = ["all", "any"] as const;
 
+// Notifications
+export const NOTIFICATION_SCOPES = ["user", "event", "organization"] as const;
+export const NOTIFICATION_TYPES = [
+	"invitation.received",
+	"invitation.responded",
+	"workflow.approval_assigned",
+	"workflow.step_completed",
+	"workflow.rejected",
+	"workflow.approved",
+] as const;
+export const NOTIFICATION_CHANNELS = ["in_app", "email"] as const;
+
 // todo: consider splitting system vs. managed entity scoped.
 // note: keep it sorted like the schema:
 export const USER_PERMISSIONS = {

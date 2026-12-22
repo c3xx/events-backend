@@ -1,4 +1,6 @@
+import { db } from "@/db/index.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors.js";
+import { createNotification } from "@/modules/notification/service.js";
 import * as organizationMemberRepository from "@/modules/organization/member/repository.js";
 import { hasPermissionInManagedEntity } from "@/modules/permission/repository.js";
 import * as userRepository from "@/modules/user/repository.js";
@@ -67,9 +69,35 @@ export async function respondToInvitation(
 	if (invitation.status !== "pending")
 		throw new ConflictError("The invitation is either expired or has already been responded to");
 
-	await repository.respondToInvitation(invitation.eventId, invitationId, {
-		status: input.status,
-		respondedByUserId: userRoleInUse.id,
-		recipientOrganizationId: invitation.recipientOrganizationId,
+	const { sendEmail } = await db.transaction(async (tx) => {
+		await repository.respondToInvitation(
+			invitation.eventId,
+			invitationId,
+			{
+				status: input.status,
+				respondedByUserId: userRoleInUse.id,
+				recipientOrganizationId: invitation.recipientOrganizationId,
+			},
+			tx,
+		);
+		return createNotification(
+			{
+				type: "invitation.responded",
+				data: {
+					invitationId,
+					eventId: invitation.eventId,
+					eventName: invitation.eventTitle,
+					senderOrganizationId: invitation.senderOrganizationId,
+					recipientOrganizationId: invitation.recipientOrganizationId,
+					recipientOrganizationName: invitation.recipientOrganizationName,
+					response: input.status,
+				},
+				scopeType: "organization",
+				scopeId: invitation.senderOrganizationId,
+				channels: ["in_app", "email"],
+			},
+			tx,
+		);
 	});
+	await sendEmail?.();
 }

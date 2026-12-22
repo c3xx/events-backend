@@ -1,7 +1,6 @@
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors.js";
 import { orderWorkflowSteps, unreachable } from "@/lib/helpers.js";
 import * as eventTypeRepository from "@/modules/event-type/repository.js";
-import * as notificationService from "@/modules/notification/service.js";
 import * as organizationRepository from "@/modules/organization/repository.js";
 import * as permissionRepository from "@/modules/permission/repository.js";
 import * as roleRepository from "@/modules/role/repository.js";
@@ -310,29 +309,10 @@ export async function submitEvent(user: AuthenticatedUser, event: EventScope["ev
 		steps,
 	});
 
-	const firstStepName = orderedSteps[0]?.name ?? "";
-
-	// O1: notify organizers — event submitted + first stage is now active
-	notificationService
-		.sendWorkflowSubmittedNotification(
-			event.id,
-			event.title,
-			firstStepName,
-			event.startsAt,
-			event.endsAt,
-		)
-		.catch(() => {});
-
-	// F1: notify approvers who have pending assignments on the first step
-	notificationService
-		.sendStepActivatedNotification(
-			result.initialStepId,
-			event.title,
-			firstStepName,
-			event.startsAt,
-			event.endsAt,
-		)
-		.catch(() => {});
+	// Workflow delivery is paused. Resolve the actual active step after auto-skips first.
+	// await createNotification({ type: "workflow.submitted", data: submission, scopeType: "event", scopeId: event.id, channels: ["email"] });
+	// For each pending approver on the active step:
+	// await createNotification({ type: "workflow.approval_assigned", data: assignment, scopeType: "user", scopeId: userId, channels: ["in_app", "email"] });
 
 	return result;
 }

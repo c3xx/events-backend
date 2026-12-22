@@ -1,4 +1,4 @@
-import { assert, describe, expect, test } from "vitest";
+import { assert, describe, expect, test, vi } from "vitest";
 import { addEventOrganizer, removeEventOrganizer } from "@/modules/event/organizer/service.js";
 import { sendInvitation } from "@/modules/event/organizer-invitation/repository.js";
 import {
@@ -17,6 +17,8 @@ import {
 	getManagedEntity,
 	setupRecipientUser,
 } from "./integration-test-helpers.js";
+
+vi.mock("@/lib/email/index.js", () => ({ sendEmail: vi.fn().mockResolvedValue(undefined) }));
 
 describe("Organizer Integration Tests", () => {
 	describe("resource provider organizer", () => {
