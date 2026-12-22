@@ -1,6 +1,9 @@
 import { and, eq } from "drizzle-orm";
+import request from "supertest";
 import { assert, beforeEach, describe, expect, test, vi } from "vitest";
+import app from "@/app.js";
 import { db, schema } from "@/db/index.js";
+import { generateAccessToken } from "@/lib/jwt.js";
 import { addEventOrganizer } from "@/modules/event/organizer/service.js";
 import { respondToInvitation } from "@/modules/me/invitation/service.js";
 import * as notificationRepository from "@/modules/notification/repository.js";
@@ -22,6 +25,10 @@ const mockSendEmail = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("@/lib/email/index.js", () => ({
 	sendEmail: mockSendEmail,
 }));
+
+function bearer(token: string) {
+	return `Bearer ${token}`;
+}
 
 describe("Notification System Integration Tests", () => {
 	beforeEach(() => {
@@ -519,6 +526,251 @@ describe("Notification System Integration Tests", () => {
 					),
 				);
 			expect(invitations).toHaveLength(0);
+		});
+	});
+
+	describe("Notification HTTP API & Authorization (/api/me/notifications)", () => {
+		test("requires authentication for both read endpoints", async () => {
+			await request(app).patch("/api/me/notifications/1/read").expect(401);
+			await request(app).patch("/api/me/notifications/read-all").expect(401);
+		});
+		test("returns an empty inbox and accepts read-all with nothing to update", async () => {
+			const user = await createTestUser({ type: "end_user", isActive: true });
+			const auth = bearer(await generateAccessToken({ id: user.id, type: "end_user" }));
+			await request(app)
+				.get("/api/me/notifications")
+				.set("Authorization", auth)
+				.expect(200, { success: true, data: [] });
+			await request(app)
+				.patch("/api/me/notifications/read-all")
+				.set("Authorization", auth)
+				.expect(200, { success: true, data: true });
+		});
+		test("retrieves only own notifications, isolates read state per user, and enforces authorization", async () => {
+			const orgType = await createTestOrganizationType();
+			const senderOrg = await createTestOrganization({ organizationTypeId: orgType.id });
+			const recipientOrg = await createTestOrganization({ organizationTypeId: orgType.id });
+			const otherOrg = await createTestOrganization({ organizationTypeId: orgType.id });
+
+			const { user: userA, role: sharedRole } = await setupRecipientUser(
+				recipientOrg.id,
+				orgType.id,
+			);
+			const userB = await createTestUser({ type: "end_user", isActive: true });
+			const recipientME = await getManagedEntity({
+				managedEntityType: "organization",
+				refId: recipientOrg.id,
+			});
+			assert(recipientME != null);
+			await createTestUserRole({
+				userId: userB.id,
+				roleId: sharedRole.id,
+				managedEntityId: recipientME.id,
+			});
+
+			const { user: outsider } = await setupRecipientUser(otherOrg.id, orgType.id);
+
+			const active1 = await createNotification({
+				type: "invitation.received",
+				data: {
+					invitationId: 1001,
+					eventId: 2001,
+					eventName: "Shared Event 1",
+					senderOrganizationId: senderOrg.id,
+					senderOrganizationName: senderOrg.name,
+					recipientOrganizationId: recipientOrg.id,
+					intendedRole: "co_host",
+				},
+				scopeType: "organization",
+				scopeId: recipientOrg.id,
+				channels: ["in_app"],
+			});
+
+			const active2 = await createNotification({
+				type: "invitation.received",
+				data: {
+					invitationId: 1002,
+					eventId: 2002,
+					eventName: "Shared Event 2",
+					senderOrganizationId: senderOrg.id,
+					senderOrganizationName: senderOrg.name,
+					recipientOrganizationId: recipientOrg.id,
+					intendedRole: "co_host",
+				},
+				scopeType: "organization",
+				scopeId: recipientOrg.id,
+				channels: ["in_app"],
+			});
+
+			const expired = await createNotification({
+				type: "invitation.received",
+				data: {
+					invitationId: 1003,
+					eventId: 2003,
+					eventName: "Expired Event",
+					senderOrganizationId: senderOrg.id,
+					senderOrganizationName: senderOrg.name,
+					recipientOrganizationId: recipientOrg.id,
+					intendedRole: "co_host",
+				},
+				scopeType: "organization",
+				scopeId: recipientOrg.id,
+				channels: ["in_app"],
+				expiresAt: new Date(Date.now() - 60_000).toISOString(),
+			});
+
+			const outsiderNotif = await createNotification({
+				type: "invitation.received",
+				data: {
+					invitationId: 1004,
+					eventId: 2004,
+					eventName: "Outsider Event",
+					senderOrganizationId: senderOrg.id,
+					senderOrganizationName: senderOrg.name,
+					recipientOrganizationId: otherOrg.id,
+					intendedRole: "co_host",
+				},
+				scopeType: "organization",
+				scopeId: otherOrg.id,
+				channels: ["in_app"],
+			});
+
+			assert(
+				expired.notification != null &&
+					active1.notification != null &&
+					active2.notification != null &&
+					outsiderNotif.notification != null,
+			);
+
+			const tokenA = await generateAccessToken({ id: userA.id, type: "end_user" });
+			const tokenB = await generateAccessToken({ id: userB.id, type: "end_user" });
+			const tokenOutsider = await generateAccessToken({ id: outsider.id, type: "end_user" });
+
+			const notificationId = active1.notification.id;
+			const expiredId = expired.notification.id;
+			const sharedRow = () =>
+				db.select().from(schema.notification).where(eq(schema.notification.id, notificationId));
+			const before = await sharedRow();
+			const readState = () =>
+				db
+					.select()
+					.from(schema.notificationUserState)
+					.where(
+						and(
+							eq(schema.notificationUserState.notificationId, notificationId),
+							eq(schema.notificationUserState.userId, userA.id),
+						),
+					);
+			await request(app)
+				.patch(`/api/me/notifications/${expiredId}/read`)
+				.set("Authorization", bearer(tokenA))
+				.expect(404);
+			// Unauthenticated request rejected
+			const unauthRes = await request(app).get("/api/me/notifications");
+			expect(unauthRes.status).toBe(401);
+
+			// User A sees only their 2 active notifications (not outsider's, not expired)
+			const listARes = await request(app)
+				.get("/api/me/notifications")
+				.set("Authorization", bearer(tokenA));
+			expect(listARes.status).toBe(200);
+			expect(listARes.body.success).toBe(true);
+			expect(listARes.body.data.map((n: Frontend.Notification) => n.id)).toEqual([
+				active2.notification.id,
+				notificationId,
+			]);
+			expect(listARes.body.data[1]).toEqual({
+				id: notificationId,
+				type: active1.notification.type,
+				data: active1.notification.data,
+				createdAt: active1.notification.createdAt,
+				readAt: null,
+			});
+			expect(listARes.body.data.every((n: Frontend.Notification) => n.readAt === null)).toBe(true);
+
+			// User A cannot mark outsider's notification as read
+			const forbiddenReadRes = await request(app)
+				.patch(`/api/me/notifications/${outsiderNotif.notification.id}/read`)
+				.set("Authorization", bearer(tokenA));
+			expect(forbiddenReadRes.status).toBe(404);
+
+			// Nonexistent notification ID returns 404
+			const missingReadRes = await request(app)
+				.patch("/api/me/notifications/999999/read")
+				.set("Authorization", bearer(tokenA));
+			expect(missingReadRes.status).toBe(404);
+
+			// Invalid notification ID returns 422
+			const invalidReadRes = await request(app)
+				.patch("/api/me/notifications/not-a-number/read")
+				.set("Authorization", bearer(tokenA));
+			expect(invalidReadRes.status).toBe(422);
+
+			// User A marks active1 as read -> User B's active1 remains unread
+			const markOneRes = await request(app)
+				.patch(`/api/me/notifications/${active1.notification.id}/read`)
+				.set("Authorization", bearer(tokenA));
+			expect(markOneRes.status).toBe(200);
+			expect(markOneRes.body).toEqual({ success: true, data: true });
+			const firstRead = await readState();
+			await request(app)
+				.patch(`/api/me/notifications/${notificationId}/read`)
+				.set("Authorization", bearer(tokenA))
+				.expect(200);
+			expect(await readState()).toEqual(firstRead);
+
+			const afterOneA = await request(app)
+				.get("/api/me/notifications")
+				.set("Authorization", bearer(tokenA));
+			const afterOneB = await request(app)
+				.get("/api/me/notifications")
+				.set("Authorization", bearer(tokenB));
+
+			const aItem1 = afterOneA.body.data.find(
+				(n: Frontend.Notification) => n.id === active1.notification?.id,
+			);
+			const aItem2 = afterOneA.body.data.find(
+				(n: Frontend.Notification) => n.id === active2.notification?.id,
+			);
+			const bItem1 = afterOneB.body.data.find(
+				(n: Frontend.Notification) => n.id === active1.notification?.id,
+			);
+			expect(aItem1.readAt).not.toBeNull();
+			expect(aItem2.readAt).toBeNull();
+			expect(bItem1.readAt).toBeNull();
+
+			// User A marks all as read -> User B's notifications remain unread, outsider's remains unread
+			const markAllRes = await request(app)
+				.patch("/api/me/notifications/read-all")
+				.set("Authorization", bearer(tokenA));
+			expect(markAllRes.status).toBe(200);
+
+			const afterAllA = await request(app)
+				.get("/api/me/notifications")
+				.set("Authorization", bearer(tokenA));
+			const afterAllB = await request(app)
+				.get("/api/me/notifications")
+				.set("Authorization", bearer(tokenB));
+			const afterAllOutsider = await request(app)
+				.get("/api/me/notifications")
+				.set("Authorization", bearer(tokenOutsider));
+
+			expect(afterAllA.body.data.every((n: Frontend.Notification) => n.readAt !== null)).toBe(true);
+			expect(afterAllB.body.data.every((n: Frontend.Notification) => n.readAt === null)).toBe(true);
+			expect(afterAllOutsider.body.data).toHaveLength(1);
+			expect(afterAllOutsider.body.data[0].readAt).toBeNull();
+			await request(app)
+				.patch("/api/me/notifications/read-all")
+				.set("Authorization", bearer(tokenA))
+				.expect(200, { success: true, data: true });
+			expect(await readState()).toEqual(firstRead);
+			expect(await sharedRow()).toEqual(before);
+			const expiredStates = await db
+				.select()
+				.from(schema.notificationUserState)
+				.where(eq(schema.notificationUserState.notificationId, expiredId));
+			expect(expiredStates).toHaveLength(2);
+			expect(expiredStates.every((row) => row.readAt === null)).toBe(true);
 		});
 	});
 });

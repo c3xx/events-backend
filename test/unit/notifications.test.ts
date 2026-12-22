@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NotFoundError } from "@/lib/errors.js";
+import * as meNotificationRepository from "@/modules/me/notifications/repository.js";
+import * as meNotificationService from "@/modules/me/notifications/service.js";
 import * as notificationRepository from "@/modules/notification/repository.js";
 import { resolveNotificationRecipients } from "@/modules/notification/resolver.js";
 import { notificationPayloadSchemas } from "@/modules/notification/schema.js";
@@ -10,11 +13,11 @@ vi.mock("@/lib/email/index.js", () => ({
 	sendEmail: mockSendEmail,
 }));
 
-vi.mock("@/db/index.js", () => ({
+vi.mock("@/db/index.js", async () => ({
 	db: {
 		transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => await fn({})),
 	},
-	schema: {},
+	schema: await import("@/db/schema.js"),
 }));
 
 describe("Notification unit tests", () => {
@@ -354,6 +357,33 @@ describe("Notification unit tests", () => {
 
 			await res.sendEmail?.();
 			expect(mockSendEmail).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe("me/notifications service", () => {
+		it("rejects stored data that does not match the notification type", async () => {
+			vi.spyOn(meNotificationRepository, "findNotificationsForUser").mockResolvedValue([
+				{
+					id: 1 as id.Notification,
+					type: "invitation.responded",
+					data: { eventId: 1, eventName: "Review", workflowInstanceId: 1 },
+					createdAt: "2026-12-22T10:00:00Z",
+					readAt: null,
+				},
+			]);
+			await expect(
+				meNotificationService.getNotifications({ id: 1 as id.User, type: "end_user" }),
+			).rejects.toThrow("Invalid stored notification payload");
+		});
+		it("throws NotFoundError when markAsRead finds no matching notification state", async () => {
+			vi.spyOn(meNotificationRepository, "markNotificationAsRead").mockResolvedValue(null);
+
+			await expect(
+				meNotificationService.markAsRead(
+					{ id: 1 as id.User, type: "end_user" },
+					42 as id.Notification,
+				),
+			).rejects.toThrow(NotFoundError);
 		});
 	});
 });

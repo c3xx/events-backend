@@ -273,6 +273,16 @@ declare global {
 	// frontend types:
 	// types that are re-used in frontend.
 	export namespace Frontend {
+		export type Notification = {
+			[T in NotificationType]: {
+				id: number;
+				type: T;
+				data: NotificationPayloadMap[T];
+				createdAt: string;
+				readAt: string | null;
+			};
+		}[NotificationType];
+
 		export type AuthenticatedUser = {
 			id: number;
 			email: string;
