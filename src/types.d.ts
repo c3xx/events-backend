@@ -5,7 +5,11 @@ import type * as express from "express";
 import type { JWTPayload } from "jose";
 import type z from "zod";
 import type { schema } from "@/db/index.ts";
-import type { AUTHORITY_PERMISSIONS, USER_PERMISSIONS } from "@/lib/constants.ts";
+import type {
+	AUTHORITY_PERMISSIONS,
+	NOTIFICATION_CHANNELS,
+	USER_PERMISSIONS,
+} from "@/lib/constants.ts";
 import type { ErrorCode } from "@/lib/errors.ts";
 import type * as CommonSchemas from "./lib/common-schema.ts";
 
@@ -54,6 +58,77 @@ declare global {
 	export type WorkflowInstanceStepAssignmentStatus = EValues<
 		typeof schema.workflowInstanceStepAssignmentStatusEnum
 	>;
+
+	// -- notifications
+	export type NotificationScope = EValues<typeof schema.notificationScopeTypeEnum>;
+	export type NotificationType = EValues<typeof schema.notificationTypeEnum>;
+	export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+	export type NotificationPayloadMap = {
+		"workflow.submitted": {
+			eventId: number;
+			eventName: string;
+			stepName: string | null;
+			startsAt: string;
+			endsAt: string;
+		};
+
+		"invitation.received": {
+			invitationId: number;
+			eventId: number;
+			eventName: string;
+			senderOrganizationId: number;
+			senderOrganizationName: string;
+			recipientOrganizationId: number;
+			intendedRole: EventOrganizerInvitationRole;
+		};
+		"invitation.responded": {
+			invitationId: number;
+			eventId: number;
+			eventName: string;
+			senderOrganizationId: number;
+			recipientOrganizationId: number;
+			recipientOrganizationName: string;
+			response: "accepted" | "rejected";
+		};
+		"workflow.approval_assigned": {
+			eventId: number;
+			eventName: string;
+			workflowInstanceId: number;
+			completedSteps: number;
+			totalSteps: number;
+			stepId: number;
+			stepName: string;
+		};
+		"workflow.step_completed": {
+			eventId: number;
+			eventName: string;
+			workflowInstanceId: number;
+			completedSteps: number;
+			totalSteps: number;
+			stepId: number;
+			stepName: string;
+			nextStepName?: string | null | undefined;
+		};
+		"workflow.rejected": {
+			eventId: number;
+			eventName: string;
+			workflowInstanceId: number;
+			completedSteps: number;
+			totalSteps: number;
+			stepId: number;
+			stepName: string;
+			remarks: string | null;
+		};
+		"workflow.approved": {
+			eventId: number;
+			eventName: string;
+			workflowInstanceId: number;
+		};
+	};
+
+	export type NotificationData<T extends NotificationType = NotificationType> =
+		NotificationPayloadMap[T];
 
 	// system types
 
@@ -113,6 +188,10 @@ declare global {
 		>;
 		export type WorkflowInstanceStepAssignment = ZodBrandedReturn<
 			typeof CommonSchemas.WorkflowInstanceStepAssignmentIdSchema
+		>;
+		export type Notification = ZodBrandedReturn<typeof CommonSchemas.NotificationIdSchema>;
+		export type NotificationUserState = ZodBrandedReturn<
+			typeof CommonSchemas.NotificationUserStateIdSchema
 		>;
 	}
 
@@ -200,6 +279,16 @@ declare global {
 	// frontend types:
 	// types that are re-used in frontend.
 	export namespace Frontend {
+		export type Notification = {
+			[T in NotificationType]: {
+				id: number;
+				type: T;
+				data: NotificationPayloadMap[T];
+				createdAt: string;
+				readAt: string | null;
+			};
+		}[NotificationType];
+
 		export type AuthenticatedUser = {
 			id: number;
 			email: string;

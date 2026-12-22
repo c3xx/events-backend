@@ -1,7 +1,9 @@
+import { db } from "@/db/index.js";
 import { ConflictError, ForbiddenError } from "@/lib/errors.js";
 import { unreachable } from "@/lib/helpers.js";
 import * as invitationRepository from "@/modules/event/organizer-invitation/repository.js";
 import type { EventScope } from "@/modules/event/scopes.js";
+import { createNotification } from "@/modules/notification/service.js";
 import * as organizationMemberRepository from "@/modules/organization/member/repository.js";
 import { hasPermissionInManagedEntity } from "@/modules/permission/repository.js";
 import * as repository from "./repository.js";
@@ -56,6 +58,7 @@ export async function addEventOrganizer(
 		);
 
 	if (input.intendedRole === "co_host") {
+		const intendedRole = input.intendedRole;
 		const existingPendingInvite = await invitationRepository.findPendingInvitation(
 			event.id,
 			input.organizationId,
@@ -67,13 +70,39 @@ export async function addEventOrganizer(
 				existingPendingInvite,
 			);
 		} else {
-			return await invitationRepository.sendInvitation({
-				eventId: event.id,
-				invitedByUserId: userRoleInUse.id,
-				senderOrganizationId: hostOrganizer.organization.id,
-				recipientOrganizationId: input.organizationId,
-				intendedRole: input.intendedRole,
+			const { invitation, sendEmail } = await db.transaction(async (tx) => {
+				const invitation = await invitationRepository.sendInvitation(
+					{
+						eventId: event.id,
+						invitedByUserId: userRoleInUse.id,
+						senderOrganizationId: hostOrganizer.organization.id,
+						recipientOrganizationId: input.organizationId,
+						intendedRole,
+					},
+					tx,
+				);
+				const { sendEmail } = await createNotification(
+					{
+						type: "invitation.received",
+						data: {
+							invitationId: invitation.id,
+							eventId: event.id,
+							eventName: event.title,
+							senderOrganizationId: hostOrganizer.organization.id,
+							senderOrganizationName: hostOrganizer.organization.name,
+							recipientOrganizationId: input.organizationId,
+							intendedRole,
+						},
+						scopeType: "organization",
+						scopeId: input.organizationId,
+						channels: ["in_app", "email"],
+					},
+					tx,
+				);
+				return { invitation, sendEmail };
 			});
+			await sendEmail?.();
+			return invitation;
 		}
 	} else if (input.intendedRole === "resource_provider") {
 		return await repository.insertEventOrganizer({

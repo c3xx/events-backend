@@ -309,6 +309,11 @@ export async function submitEvent(user: AuthenticatedUser, event: EventScope["ev
 		steps,
 	});
 
+	// Workflow delivery is paused. Resolve the actual active step after auto-skips first.
+	// await createNotification({ type: "workflow.submitted", data: submission, scopeType: "event", scopeId: event.id, channels: ["email"] });
+	// For each pending approver on the active step:
+	// await createNotification({ type: "workflow.approval_assigned", data: assignment, scopeType: "user", scopeId: userId, channels: ["in_app", "email"] });
+
 	return result;
 }
 

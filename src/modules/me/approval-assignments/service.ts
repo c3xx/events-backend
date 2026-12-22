@@ -86,4 +86,13 @@ export async function respondToAssignments(
 		status: body.decision,
 		remarks: body.remarks,
 	});
+
+	// Workflow delivery is paused. Only notify on a confirmed transition, once per step.
+	// On advancement:
+	// await createNotification({ type: "workflow.step_completed", data: completedStep, scopeType: "event", scopeId: eventId, channels: ["in_app"] });
+	// For each pending approver on the next active step:
+	// await createNotification({ type: "workflow.approval_assigned", data: assignment, scopeType: "user", scopeId: userId, channels: ["in_app", "email"] });
+	// On final approval or rejection, respectively:
+	// await createNotification({ type: "workflow.approved", data: approval, scopeType: "event", scopeId: eventId, channels: ["in_app", "email"] });
+	// await createNotification({ type: "workflow.rejected", data: rejection, scopeType: "event", scopeId: eventId, channels: ["in_app", "email"] });
 }

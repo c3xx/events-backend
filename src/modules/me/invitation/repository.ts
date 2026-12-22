@@ -2,7 +2,8 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { jsonAgg, jsonBuildObject, jsonBuildObjectNullable } from "@/db/helpers.js";
 import { db, schema } from "@/db/index.js";
-import { dbAction, unreachable } from "@/lib/helpers.js";
+import { ConflictError } from "@/lib/errors.js";
+import { dbAction } from "@/lib/helpers.js";
 
 export const findPendingInvitationsForUser = dbAction(
 	async (data: { userId: id.User; organizationIds: id.Organization[] }) => {
@@ -270,16 +271,24 @@ export const findPendingInvitationById = dbAction(
 
 export const findPendingInvitationByIdSimple = dbAction(
 	async (invitationId: id.EventOrganizerInvitation) => {
+		const recipientOrganization = alias(schema.organization, "recipientOrganization");
+
 		const [invitation] = await db
 			.select({
 				id: schema.eventOrganizerInvitation.id,
 				status: schema.eventOrganizerInvitation.status,
 				eventId: schema.event.id,
+				eventTitle: schema.event.title,
 				senderOrganizationId: schema.eventOrganizerInvitation.senderOrganizationId,
 				recipientOrganizationId: schema.eventOrganizerInvitation.recipientOrganizationId,
+				recipientOrganizationName: recipientOrganization.name,
 			})
 			.from(schema.eventOrganizerInvitation)
 			.innerJoin(schema.event, eq(schema.event.id, schema.eventOrganizerInvitation.eventId))
+			.innerJoin(
+				recipientOrganization,
+				eq(recipientOrganization.id, schema.eventOrganizerInvitation.recipientOrganizationId),
+			)
 			.where(
 				and(
 					eq(schema.eventOrganizerInvitation.id, invitationId),
@@ -303,37 +312,39 @@ export const respondToInvitation = dbAction(
 			respondedByUserId: id.UserRole;
 			recipientOrganizationId: id.Organization;
 		},
+		tx: DbTransaction,
 	) => {
-		await db.transaction(async (tx) => {
-			const [updated] = await tx
-				.update(schema.eventOrganizerInvitation)
-				.set({
-					status: data.status,
-					respondedByUserId: data.respondedByUserId,
-					closedAt: new Date().toISOString(),
-				})
-				.where(
-					and(
-						eq(schema.eventOrganizerInvitation.id, invitationId),
-						eq(schema.eventOrganizerInvitation.eventId, eventId),
-						isNull(schema.eventOrganizerInvitation.deletedAt),
-					),
-				)
-				.returning({
-					id: schema.eventOrganizerInvitation.id,
-					intendedRole: schema.eventOrganizerInvitation.intendedRole,
-				});
+		const [updated] = await tx
+			.update(schema.eventOrganizerInvitation)
+			.set({
+				status: data.status,
+				respondedByUserId: data.respondedByUserId,
+				closedAt: new Date().toISOString(),
+			})
+			.where(
+				and(
+					eq(schema.eventOrganizerInvitation.id, invitationId),
+					eq(schema.eventOrganizerInvitation.eventId, eventId),
+					eq(schema.eventOrganizerInvitation.status, "pending"),
+					isNull(schema.eventOrganizerInvitation.deletedAt),
+				),
+			)
+			.returning({
+				id: schema.eventOrganizerInvitation.id,
+				intendedRole: schema.eventOrganizerInvitation.intendedRole,
+			});
 
-			if (updated == null) unreachable();
+		if (updated == null) {
+			throw new ConflictError("The invitation is either expired or has already been responded to");
+		}
 
-			if (data.status === "accepted") {
-				await tx.insert(schema.eventOrganizer).values({
-					eventId: eventId,
-					organizationId: data.recipientOrganizationId,
-					invitationId: invitationId,
-					role: updated.intendedRole,
-				});
-			}
-		});
+		if (data.status === "accepted") {
+			await tx.insert(schema.eventOrganizer).values({
+				eventId: eventId,
+				organizationId: data.recipientOrganizationId,
+				invitationId: invitationId,
+				role: updated.intendedRole,
+			});
+		}
 	},
 );

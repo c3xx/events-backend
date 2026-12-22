@@ -75,14 +75,17 @@ export const findPendingInvitation = dbAction(
 );
 
 export const sendInvitation = dbAction(
-	async (data: {
-		eventId: id.Event;
-		invitedByUserId: id.UserRole;
-		senderOrganizationId: id.Organization;
-		recipientOrganizationId: id.Organization;
-		intendedRole: "co_host";
-	}) => {
-		const [inserted] = await db
+	async (
+		data: {
+			eventId: id.Event;
+			invitedByUserId: id.UserRole;
+			senderOrganizationId: id.Organization;
+			recipientOrganizationId: id.Organization;
+			intendedRole: "co_host";
+		},
+		tx: typeof db | DbTransaction = db,
+	) => {
+		const [row] = await tx
 			.insert(schema.eventOrganizerInvitation)
 			.values({
 				eventId: data.eventId,
@@ -93,8 +96,9 @@ export const sendInvitation = dbAction(
 			})
 			.returning({ id: schema.eventOrganizerInvitation.id });
 
-		if (inserted == null) unreachable();
-		return inserted;
+		if (row == null) unreachable();
+
+		return row;
 	},
 );
 

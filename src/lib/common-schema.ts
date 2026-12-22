@@ -75,3 +75,8 @@ export const WorkflowInstanceStepAssignmentIdSchema = bid(
 	"workflow-instance-step-assignment-id",
 	"Invalid workflow instance step assignment ID",
 );
+export const NotificationIdSchema = bid("notification-id", "Invalid notification ID");
+export const NotificationUserStateIdSchema = bid(
+	"notification-user-state-id",
+	"Invalid notification user state ID",
+);
