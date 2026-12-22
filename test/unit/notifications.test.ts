@@ -66,12 +66,47 @@ describe("Notification unit tests", () => {
 			).toThrow();
 		});
 
+		it("validates workflow counts and allows zero completed steps before the first approval", () => {
+			const data = {
+				eventId: 2,
+				eventName: "Fest",
+				workflowInstanceId: 3,
+				stepId: 4,
+				stepName: "Review",
+				completedSteps: 0,
+				totalSteps: 3,
+			};
+			const assigned = notificationPayloadSchemas["workflow.approval_assigned"];
+			expect(assigned.parse(data)).toEqual(data);
+			for (const invalid of [
+				{ completedSteps: -1 },
+				{ completedSteps: 1.5 },
+				{ totalSteps: 0 },
+				{ totalSteps: 2.5 },
+				{ completedSteps: 4 },
+				{ totalSteps: undefined },
+			]) {
+				expect(assigned.safeParse({ ...data, ...invalid }).success).toBe(false);
+			}
+			expect(notificationPayloadSchemas["workflow.step_completed"].safeParse(data).success).toBe(
+				false,
+			);
+			expect(
+				notificationPayloadSchemas["workflow.rejected"].safeParse({
+					...data,
+					remarks: null,
+					completedSteps: 4,
+				}).success,
+			).toBe(false);
+		});
 		it("validates deferred workflow notification payload schemas", () => {
 			expect(() =>
 				notificationPayloadSchemas["workflow.approval_assigned"].parse({
 					eventId: 2,
 					eventName: "Fest",
 					workflowInstanceId: 3,
+					completedSteps: 0,
+					totalSteps: 3,
 					stepId: 4,
 					stepName: "Advisor Review",
 				}),
@@ -82,6 +117,8 @@ describe("Notification unit tests", () => {
 					eventId: 2,
 					eventName: "Fest",
 					workflowInstanceId: 3,
+					completedSteps: 1,
+					totalSteps: 3,
 					stepId: 4,
 					stepName: "Advisor Review",
 					nextStepName: "HOD Review",
@@ -93,6 +130,8 @@ describe("Notification unit tests", () => {
 					eventId: 2,
 					eventName: "Fest",
 					workflowInstanceId: 3,
+					completedSteps: 1,
+					totalSteps: 3,
 					stepId: 4,
 					stepName: "Advisor Review",
 					remarks: null,
@@ -164,6 +203,8 @@ describe("Notification unit tests", () => {
 					eventId: 2,
 					eventName: "Tech Talk",
 					workflowInstanceId: 3,
+					completedSteps: 0,
+					totalSteps: 3,
 					stepId: 44,
 					stepName: "HOD Approval",
 				},
@@ -248,6 +289,8 @@ describe("Notification unit tests", () => {
 					eventId: 2,
 					eventName: "Meeting",
 					workflowInstanceId: 3,
+					completedSteps: 0,
+					totalSteps: 3,
 					stepId: 4,
 					stepName: "Review",
 				},
@@ -270,6 +313,8 @@ describe("Notification unit tests", () => {
 						eventId: 2,
 						eventName: "Meeting",
 						workflowInstanceId: 3,
+						completedSteps: 1,
+						totalSteps: 3,
 						stepId: 4,
 						stepName: "Review",
 					},

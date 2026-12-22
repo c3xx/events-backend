@@ -95,6 +95,8 @@ declare global {
 			eventId: number;
 			eventName: string;
 			workflowInstanceId: number;
+			completedSteps: number;
+			totalSteps: number;
 			stepId: number;
 			stepName: string;
 		};
@@ -102,6 +104,8 @@ declare global {
 			eventId: number;
 			eventName: string;
 			workflowInstanceId: number;
+			completedSteps: number;
+			totalSteps: number;
 			stepId: number;
 			stepName: string;
 			nextStepName?: string | null | undefined;
@@ -110,6 +114,8 @@ declare global {
 			eventId: number;
 			eventName: string;
 			workflowInstanceId: number;
+			completedSteps: number;
+			totalSteps: number;
 			stepId: number;
 			stepName: string;
 			remarks: string | null;
